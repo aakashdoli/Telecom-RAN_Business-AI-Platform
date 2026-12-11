@@ -1,133 +1,161 @@
 # Telecom RAN & Business AI Platform
 
-An end-to-end decision intelligence platform unifying **4G/5G Radio Access Network (RAN) KPI anomaly detection** with **enterprise business analytics**, SQL warehousing, MLflow experiment tracking, FastAPI real-time scoring, and a unified natural-language AI Co-Pilot.
+An end-to-end decision intelligence platform unifying **4G/5G Radio Access Network (RAN) KPI anomaly detection** with **enterprise business analytics**, SQL warehousing, MLflow experiment tracking, FastAPI real-time ingestion/scoring, security hardening, and a unified natural-language AI Co-Pilot.
 
-## 🚀 Killer Features
+Everything runs **100% offline** with zero paid API keys required (optional Gemini or AWS Bedrock enrichment automatically activates when credentials are configured, with deterministic grounded template fallback).
 
-- **🤖 AI Co-Pilot**: "Ask Your Business Data" anything using natural language.
-- **✨ Premium SaaS UI**: Modern glassmorphism design system inspired by Stripe and Datadog.
-- **📈 Advanced Analytics**: MoM/YoY growth tracking, Business Health Scoring, and Trend Decomposition.
-- **🔮 Predictive Intelligence**: 30-day automated revenue forecasting and statistical anomaly detection.
-- **🏢 Multi-Dimensional Modeling**: Deep dives into Region, Department, Inventory, and Employee Productivity.
-- **🔐 Enterprise Security**: Secure authentication and session-level data protection.
+---
 
-## 🛠 Tech Stack
-
-- **UI/UX**: Streamlit, Custom CSS (Glassmorphism), Plotly Premium
-- **Data Engineering**: Python, Pandas (v3.0+), NumPy
-- **Database**: SQLAlchemy, PostgreSQL / SQLite
-- **AI/ML**: Scikit-learn, Semantic Reasoning Engine
-- **DevOps**: Docker, Docker Compose
-
-## 🏗 Architecture
+## Architecture Overview
 
 ```mermaid
-graph TD
-    A[Raw CSV/Excel Data] -->|Automated ETL| B(SQL Data Warehouse)
-    B --> C{Analytics Engines}
-    C -->|KPI Engine| D[Business Health Scoring]
-    C -->|ML Engine| E[Forecasting & Anomalies]
-    C -->|AI Co-Pilot| F[Natural Language Querying]
-    D & E & F --> G[Premium SaaS UI]
+flowchart LR
+    subgraph Sources["Data Sources"]
+        S1["Simulated 50-Cell 15-min ROP Stream"]
+        S2["Public 4G LTE 33-Cell / Lettered ROP CSVs"]
+        S3["Enterprise Operational CSV Extracts"]
+    end
+
+    subgraph Ingestion["ETL & Streaming API"]
+        F["Pluggable ROP Feeder (app/radio/feeder.py)"]
+        API["FastAPI Service (POST /ingest/rop, /score)"]
+        ETL["Enterprise ETL Pipeline (app/etl/pipeline.py)"]
+    end
+
+    subgraph Warehouse["Storage & ML"]
+        DB[("SQLite / PostgreSQL (cell_kpis, radio_alerts, operations_data)")]
+        ML["4 Unsupervised Detectors + MLflow Tracking"]
+        EXP["Grounded Root-Cause Explainer + Webhook Guard"]
+    end
+
+    subgraph UI["Minimalist Workspace Hub & Suites (Streamlit)"]
+        HUB["Start Page: 4-Card Workspace Hub (main.py)"]
+        RAN["Radio Suite: 01 Telemetry · 02 Triage · 03 Stream · 04 ML & Security"]
+        BIZ["Business Suite: Executive · Forecast & ML · Control Center"]
+        AI["Unified AI Co-Pilot (Business + RAN SQL Q&A)"]
+    end
+
+    S1 & S2 --> F --> API
+    API --> ML --> EXP --> DB
+    S3 --> ETL --> DB
+    DB --> HUB
+    HUB --> RAN & BIZ & AI
 ```
 
-## 📂 Project Structure
+---
 
-```text
-telecom-ran-ai-platform/
-├── app/
-│   ├── analytics/      # Advanced KPI & Anomaly detection
-│   ├── ai_insights/    # AI Co-Pilot semantic engine
-│   ├── database/       # SQLAlchemy models (incl. CellKPI & RadioAlert)
-│   ├── radio/          # Radio Network KPI simulator, features, ML detectors, MLflow, FastAPI, explainer
-│   ├── utils/          # Styling system & data generation
-│   └── etl/            # High-performance ETL pipeline
-├── pages/              # Business Suite (1–4) + RAN NOC Radio Suite (5–8)
-├── reports/            # Generated evaluation reports (radio_eval.md)
-├── tests/              # Pytest unit & API test suite
-├── main.py             # Entry point & Security
-├── Dockerfile          # Production container
-└── docker-compose.yml  # Full-stack orchestration (DB + Streamlit + FastAPI)
+## Quick Start: From Setup to Start Page
+
+### Option 1 — Local Python (Recommended for Development)
+
+```bash
+# 1. Create a Python 3.11 virtual environment and install dependencies
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 2. Generate 50-cell 14-day RAN KPIs, benchmark 4 detectors, log MLflow runs, and populate SQLite
+.venv/bin/python -m app.radio.evaluate
+
+# 3. Start the FastAPI scoring & 15-min ROP ingestion service (port 8000)
+.venv/bin/uvicorn app.radio.api:app --host 127.0.0.1 --port 8000
+
+# 4. In a second terminal, launch the Streamlit Workspace Hub (port 8501)
+.venv/bin/streamlit run main.py
+
+# 5. (Optional) Launch MLflow UI to inspect runs, parameters, and confusion matrices (port 5050)
+.venv/bin/mlflow ui --backend-store-uri file:./mlruns --port 5050
 ```
 
-## 🚥 Quick Start
+### Option 2 — Docker Compose (Full Stack: PostgreSQL + Streamlit + FastAPI)
 
-### 1. Docker (Recommended)
 ```bash
 docker compose up --build
 ```
 
-### 2. Local
-```bash
-python3 -m pip install -r requirements.txt
-streamlit run main.py
-```
-
-## 📈 Usage
-1. **Login**: `admin` / `admin123`.
-2. **AI Co-Pilot**: Ask business questions (*"Which region has the highest revenue?"*) **or** Radio Network questions (*"Give me a radio network status overview"*, *"Tell me about CELL_027"*, *"Explain recent radio interference alerts"*).
-3. **Executive Dashboard**: View global health scores and growth metrics.
-4. **Radio Network Suite**: Select **Radio Network Intelligence** from the opening Hub, then switch cleanly across 4 single-purpose NOC screens:
-   - **1. Cell Telemetry** (`pages/5_Radio_Network_Monitor.py`) — KPI traces, correlated sector signatures & alert heatmap
-   - **2. Alert Triage** (`pages/6_Radio_Alert_Triage.py`) — Fault breakdown & plain-English incident cards with next checks
-   - **3. Live ROP Stream** (`pages/7_Radio_Live_Ingestion.py`) — Emit live 15-min ROP batches, stream custom/public 4G LTE CSVs & test webhooks
-   - **4. ML & Security** (`pages/8_Radio_Model_Benchmark.py`) — 4-detector benchmark, real 33-cell 4G LTE validation & security controls
+- **Start Page (Workspace Hub)**: `http://127.0.0.1:8501`
+- **FastAPI Swagger Docs**: `http://127.0.0.1:8000/docs`
+- **MLflow Experiment UI**: `http://127.0.0.1:5050`
 
 ---
 
-## 📡 Radio Network KPI Monitor
+## Walkthrough: How to Enter & Navigate Every Screen
 
-Detects and explains 4G/5G Radio Access Network (RAN) cell anomalies across 7 telecom KPIs (`traffic_gb`, `active_users`, `prb_utilization_pct`, `drop_call_rate_pct`, `handover_success_pct`, `avg_sinr_db`, `throughput_mbps`) using leak-free rolling and weekly z-score features.
-Benchmarks four unsupervised detectors (Rolling Z-Score, Isolation Forest, Local Outlier Factor `novelty=True`, and an MLP Autoencoder) with local MLflow experiment tracking, confusion matrices, and a FastAPI real-time scoring service.
-Generates grounded, plain-English operator triage cards with likely root cause (`outage`, `congestion`, `interference`, `handover_failure`) and next checks—running 100% offline via deterministic templates or optionally enhanced with Gemini / AWS Bedrock when credentials are configured.
+### Start Page — Workspace Hub (`http://127.0.0.1:8501`)
 
-![Radio Network KPI Monitor Overview](docs/radio_monitor_screenshot.png)
+When you open `http://127.0.0.1:8501`, you land on the **Workspace Hub** (`main.py`). It displays live summary metrics pulled directly from the SQL database across four dedicated workspaces—select the domain you want without clutter:
 
-> **Data Transparency Note**: The benchmark metrics below are measured on **simulated 15-minute radio cell KPI data** (`50` cells × `14` days = `67,200` rows, `seed=42`) with physically coupled diurnal/weekly patterns and **injected labelled anomalies (~2.0%)** across all four fault classes. You can pass any real public dataset with the same schema via `python -m app.radio.evaluate --csv path/to/radio_kpis.csv`.
+![Workspace Hub Start Page](docs/hub_workspace.png)
 
-### How to Run
+Every workspace includes a `← Hub` button in its single-row navigation bar so you can return to this launcher in one click.
 
+---
+
+### Workspace 01 — Radio Network Intelligence (4 Focused Screens)
+
+Click **Open Radio Network Suite** from the Hub to enter the four single-purpose NOC screens. Switch cleanly between them via the top bar (`← Hub` | `01 · Cell Telemetry` | `02 · Alert Triage` | `03 · Live ROP Stream` | `04 · ML & Security`).
+
+#### Screen `01 · Cell Telemetry` (`pages/5_Radio_Network_Monitor.py`)
+- **What it shows**: Top telemetry strip (Monitored Cells, Active Alerts, Best Detector F1/PR-AUC, Root-Cause Match Rate), interactive cell selector (`CELL_001`–`CELL_050`), primary KPI time-series chart with color-coded fault diamonds (`outage`, `congestion`, `interference`, `handover_failure`), four correlated sector KPI traces (`PRB Utilization`, `DL Throughput`, `Drop Call Rate`, `Handover Success`), and a network-wide **Cell × Hour Alert Density Matrix**.
+- **How to use it**: Pick any cell and KPI trace to inspect how signal drops, PRB saturation, and throughput degradation align during fault windows; switch between the 4-day unseen test split and the full 14-day window.
+
+![Screen 01 Cell Telemetry](docs/radio_cell_telemetry.png)
+
+#### Screen `02 · Alert Triage` (`pages/6_Radio_Alert_Triage.py`)
+- **What it shows**: Fault-class breakdown counters (`Cell Outages`, `Traffic Congestion`, `RF Interference`, `Handover Failures`), severity distribution chart (`Critical` vs. `High`), cell/fault/sort filters, and grounded plain-English operator triage cards.
+- **How to use it**: Filter by cell or fault class, sort by newest or highest anomaly score, inspect the exact top-3 KPI z-score deviations on each card, and follow the **NEXT CHECK** operational verification step.
+
+![Screen 02 Alert Triage](docs/radio_alert_triage.png)
+
+#### Screen `03 · Live ROP Stream` (`pages/7_Radio_Live_Ingestion.py`)
+- **What it shows**: Two live ingestion connectors wired directly to `POST /ingest/rop`:
+  1. **Emit Live 15-Min ROP Batch** — Select any cell, pick a scenario (`Nominal`, `RF Interference`, `Traffic Congestion`, `Cell Outage`, `Mobility Fault`), choose full 50-cell network batch or single cell, optionally supply an HTTPS webhook URL, and emit a live batch to see sub-second scoring, DB persistence, and instant triage cards.
+  2. **Stream Custom or Public 4G LTE CSV** — Download the exact 7-KPI CSV template, click **Stream 1 ROP · Public 4G LTE Data** to score real commercial 33-cell LTE counters, or upload any custom CSV (canonical 7-KPI, public 33-cell 4G LTE OSS, or 15-min lettered ROP format—auto-detected automatically).
+
+For continuous automated streaming outside the browser, run the pluggable CLI feeder:
 ```bash
-# 1. Generate data, run 10d train / 4d test benchmark, log to MLflow, and load SQLite/Postgres
-python -m app.radio.evaluate
+# Stream simulated 15-min ROP batches every 5 seconds into POST /ingest/rop
+.venv/bin/python -m app.radio.feeder --mode simulated --interval 5 --batches 5
 
-# 2. View MLflow experiment runs, parameters, metrics, and confusion matrices
-mlflow ui
+# Watch an inbox folder for dropped PM CSV exports (3GPP OSS file-drop pattern)
+.venv/bin/python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox
 
-# 3. Start the FastAPI scoring & alert service (POST /score, GET /cells/{cell_id}/alerts, GET /health)
-uvicorn app.radio.api:app --reload
-
-# 4. Launch the Streamlit dashboard (navigate to 📡 Radio Monitor)
-streamlit run main.py
-
-# 5. Stream live 15-min ROP batches into FastAPI /ingest/rop (pluggable source adapters)
-python -m app.radio.feeder --mode simulated --interval 5 --batches 5
-python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox        # OSS file-drop pattern
-python -m app.radio.feeder --mode replay --csv path/to/your_ran_kpis.csv # Replay your own CSV
+# Replay any historical CSV one 15-min interval at a time
+.venv/bin/python -m app.radio.feeder --mode replay --csv path/to/your_ran_kpis.csv
 ```
 
-### Live 15-Min ROP Stream Architecture (Plug-and-Play Connector)
+#### Screen `04 · ML & Security` (`pages/8_Radio_Model_Benchmark.py`)
+- **What it shows**: Side-by-side comparison of all four unsupervised anomaly detectors on the chronological 4-day unseen test split, per-fault-class recall bar chart, honest validation results on the real public 33-cell 4G LTE OSS dataset, and the active security controls scorecard.
 
-```text
-Cell Tower Counters (15-min ROP)
-   ├── SimulatedROPSource      (built-in live telecom stream)
-   ├── CSVDropFolderROPSource  (watches inbox folder like 3GPP OSS PM exports)
-   ├── CSVReplayROPSource      (replays any real CSV one 15-min ROP at a time)
-   └── Custom RAN OSS / Kafka ROPSource (implement 1 method: next_batch())
-         │
-         ▼  HTTP POST /ingest/rop
-   FastAPI Scoring Engine (app/radio/api.py)
-         ├── Real-time ML scoring + top contributing KPIs
-         ├── Grounded plain-English diagnosis & next check
-         ├── Persists to SQLite / PostgreSQL (cell_kpis + radio_alerts)
-         └── Optional Webhook dispatch (Slack / Teams / ServiceNow via ALERT_WEBHOOK_URL)
-```
+![Screen 04 ML Benchmark and Security](docs/radio_benchmark_security.png)
 
-You can also upload your own CSV or emit live ROP fault scenarios directly from the **⚡ Live ROP Ingestion** tab inside **📡 Radio Monitor**.
+---
 
-### Benchmark Results (`reports/radio_eval.md`)
+### Workspace 02 — Unified AI Co-Pilot (`pages/4_AI_Co_Pilot.py`)
 
-Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `384` true anomalies; scalers and thresholds fitted on the first `10` days only):
+Click **Open AI Co-Pilot** from the Hub to query **both** the 4G/5G Radio Network tables and the Enterprise Business warehouse in plain English—with zero fabricated numbers:
+- **Radio Network prompts**: `"Give me a radio network status overview"`, `"Tell me about CELL_027"`, `"Explain recent radio interference alerts"`, `"Compare radio anomaly detector models"`
+- **Enterprise Business prompts**: `"What is driving our highest operational costs?"`, `"Which region has the best operating margin?"`, `"Give me an executive health overview"`
+
+---
+
+### Workspace 03 — Executive Business Analytics (`pages/1_Executive_Summary.py`)
+
+Click **Open Executive Dashboard** from the Hub to view corporate revenue, gross and operating margins, business health score, regional breakdowns (APAC, EMEA, LATAM, North America), and department efficiency metrics synced from `operations_data` and `kpi_results`.
+
+---
+
+### Workspace 04 — Forecasting & Operations Control (`pages/2_Forecasting_&_Anomalies.py`, `pages/3_Data_Management.py`)
+
+- **Forecast & ML** (`pages/2_Forecasting_&_Anomalies.py`): 30-day Prophet forecasts with 95% confidence bands across Revenue, Costs, and Efficiency, plus Isolation Forest operational incident logs.
+- **Control Center** (`pages/3_Data_Management.py`): Upload new enterprise CSV extracts, run the end-to-end ETL + KPI + Anomaly + Prophet analytics suite, and export a Markdown Executive Summary report.
+
+---
+
+## Real Benchmark Results
+
+> **Data Transparency Note**: The primary benchmark below is evaluated on **simulated 15-minute radio cell KPI data** (`50` cells × `14` days = `67,200` rows, `seed=42`) with physically coupled diurnal/weekly patterns and **injected labelled anomalies (~2.0%)** across four fault classes. All scalers, cell-hour baselines, and thresholds are fitted strictly on Days 1–10 (`48,000` rows) and evaluated chronologically on Days 11–14 (`19,200` rows, `384` true anomalies) with zero test leakage. To evaluate on your own dataset, run `python -m app.radio.evaluate --csv path/to/file.csv`.
+
+### Detector Comparison (`reports/radio_eval.md`)
 
 | Model | Precision | Recall | F1 | PR-AUC | ROC-AUC | Fit (s) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -136,7 +164,7 @@ Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `38
 | `isolation_forest` | 0.7115 | 0.7708 | 0.7400 | 0.8577 | 0.9969 | 0.88 |
 | `mlp_autoencoder` | 0.4592 | 0.7318 | 0.5643 | 0.6820 | 0.9916 | 1.55 |
 
-#### Recall per Anomaly Type (Test Split)
+### Recall per Anomaly Type (Test Split)
 
 | Model | outage | congestion | interference | handover_failure |
 |---|---:|---:|---:|---:|
@@ -145,26 +173,85 @@ Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `38
 | `isolation_forest` | 1.0000 | 1.0000 | 0.7708 | 0.2826 |
 | `mlp_autoencoder` | 1.0000 | 0.8817 | 0.0417 | 1.0000 |
 
-#### Alert Explanation Cause-Match Rate
+### Alert Explanation Cause-Match Rate
 
-- **Mode**: Offline `template` fallback (no `GEMINI_API_KEY` / AWS Bedrock key required; live LLM enabled automatically when credentials are set)
+- **Explainer Mode**: Offline `template` fallback (live Gemini / AWS Bedrock enabled automatically when `GEMINI_API_KEY` or AWS credentials are set)
 - **True-Positive Test Alerts (`lof_novelty`)**: `371 / 371` (**100.0%**)
 - **All Injected Test Anomalies**: `384 / 384` (**100.0%**)
 
-### Public Operator Dataset Support & Real-Data Validation
+### Public Operator Dataset Validation (`reports/radio_eval_public_lte.md`)
 
-`app/radio/public_datasets.py` automatically detects and maps:
-- **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, 36,904 real commercial cell rows)
+`app/radio/public_datasets.py` automatically detects and maps three schemas:
+- **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, `36,904` commercial cell rows)
 - **15-Minute Lettered ROP KPI Tables** (`Timestamp`, `A..J` + anomaly label columns)
 - **Canonical 7-KPI CSVs**
 
-> **Honest Real-Data Note**: When evaluated on the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Unsupervised outlier detectors therefore score PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), confirming that high-prevalence labels require supervised classification in production while unsupervised models target rare tail faults.
-
-### Security Controls (`app/radio/security.py`)
-
-- **API Authentication**: Set `RADIO_API_KEY` to enforce constant-time `X-API-Key` verification (`401 Unauthorized` on missing/invalid keys); stays open for frictionless offline local demos when unset.
-- **SSRF Protection on Alert Webhooks**: `webhook_url` enforces `https://`, blocks `localhost`, RFC1918 private networks, and cloud metadata IPs (`169.254.169.254`), and supports an explicit `ALLOWED_WEBHOOK_HOSTS` allowlist.
-- **Injection & XSS Defense**: Strict `cell_id` regex validation (`^[A-Za-z0-9_.-]{1,64}$`), SQLAlchemy parameterized ORM queries (zero raw SQL), HTML escaping on all dynamic UI alert cards, batch/upload size limits (`5,000` rows / `25 MB`), and defensive HTTP headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
+> **Honest Real-Data Finding**: On the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Purely unsupervised outlier detectors therefore achieve PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), demonstrating why high-prevalence operational labels require supervised classification in production while unsupervised detectors excel at rare tail faults.
 
 ---
-*Transforming Data into Decision Intelligence.*
+
+## REST API Reference (`app/radio/api.py`)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service liveness check, loaded detector model, and database counts |
+| `POST` | `/score` | Score a batch of cell KPI rows; returns anomaly score, flag, top-3 contributing KPIs, likely cause, and explanation |
+| `POST` | `/ingest/rop` | Ingest a 15-min ROP batch: score, persist KPIs + alerts to SQLite/PostgreSQL, and optionally dispatch HTTPS alert webhooks |
+| `GET` | `/cells/{cell_id}/alerts` | Retrieve recent diagnosed alerts for a specific cell (`?limit=20`) |
+| `GET` | `/alerts/recent` | Retrieve the newest alerts across the entire monitored radio fleet (`?limit=25`) |
+
+---
+
+## Security Controls (`app/radio/security.py`)
+
+- **API Authentication**: Set `RADIO_API_KEY` in the environment to enforce constant-time `X-API-Key` verification (`401 Unauthorized` on missing/invalid keys); stays open for local offline demos when unset.
+- **SSRF Protection on Alert Webhooks**: Outbound `webhook_url` enforces `https://`, blocks `localhost`, RFC1918 private networks (`10.x`, `172.16.x`, `192.168.x`, `127.x`), and cloud metadata IPs (`169.254.169.254`), validates DNS resolution, and supports an explicit `ALLOWED_WEBHOOK_HOSTS` allowlist.
+- **XSS, SQLi & Prompt Injection Defense**: All dynamic UI alert fields are HTML-escaped; `cell_id` is strictly validated against `^[A-Za-z0-9_.\-]{1,64}$`; all database access uses SQLAlchemy parameterized ORM queries (zero raw SQL).
+- **DoS & HTTP Header Hardening**: Batch ingestion capped at `5,000` rows, CSV uploads capped at `25 MB`, plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`.
+
+---
+
+## Project Structure
+
+```text
+telecom-ran-ai-platform/
+├── app/
+│   ├── ai_insights/       # Unified AI Co-Pilot (Business + Radio SQL reasoning)
+│   ├── analytics/         # Enterprise KPI & Isolation Forest engines
+│   ├── database/          # SQLAlchemy models (OperationalData, CellKPI, RadioAlert) & session
+│   ├── etl/               # Enterprise CSV ETL pipeline
+│   ├── forecasting/       # Prophet multi-metric forecasting engine
+│   ├── radio/             # RAN simulator, public dataset adapters, leak-free features,
+│   │                      # 4 ML detectors, MLflow tracking, FastAPI, feeder, explainer, security
+│   ├── reporting/         # Executive Markdown report exporter
+│   └── utils/             # Shared styles & minimalist top navigation
+├── docs/                  # Platform screenshots embedded in README
+├── pages/
+│   ├── 1_Executive_Summary.py
+│   ├── 2_Forecasting_&_Anomalies.py
+│   ├── 3_Data_Management.py
+│   ├── 4_AI_Co_Pilot.py
+│   ├── 5_Radio_Network_Monitor.py    # Radio Screen 01: Cell Telemetry & Heatmap
+│   ├── 6_Radio_Alert_Triage.py       # Radio Screen 02: Plain-English Incident Triage
+│   ├── 7_Radio_Live_Ingestion.py     # Radio Screen 03: Live ROP Stream & CSV Connector
+│   └── 8_Radio_Model_Benchmark.py    # Radio Screen 04: ML Benchmark & Security Posture
+├── reports/               # Generated benchmark reports (radio_eval.md, radio_eval_public_lte.md)
+├── tests/                 # 22 pytest unit, leakage, API, feeder, dataset, Co-Pilot & security tests
+├── .github/workflows/     # GitHub Actions CI (ruff + pytest on push / PR)
+├── main.py                # Start Page: Minimalist 4-Card Workspace Hub
+├── Dockerfile             # Production container image
+└── docker-compose.yml     # Full-stack orchestration (PostgreSQL + Streamlit + FastAPI)
+```
+
+---
+
+## Testing & Continuous Integration
+
+Run linting and the full test suite locally:
+
+```bash
+.venv/bin/ruff check main.py app/radio tests pages/5_Radio_Network_Monitor.py pages/6_Radio_Alert_Triage.py pages/7_Radio_Live_Ingestion.py pages/8_Radio_Model_Benchmark.py
+.venv/bin/pytest -q
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) automatically runs `ruff` and `pytest -q` on every push and pull request to `main`.
