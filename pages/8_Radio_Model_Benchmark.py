@@ -115,26 +115,16 @@ if public_lte_eval:
     )
     st.dataframe(pub_df_tbl, use_container_width=True, hide_index=True)
 
-# ── Security Hardening & MLOps Reference ───────────────────────────────────────
-st.markdown('<div class="noc-section">3. SECURITY CONTROLS &amp; MLOPS OPERATIONS</div>', unsafe_allow_html=True)
+# ── Security Hardening Posture ─────────────────────────────────────────────────
+st.markdown('<div class="noc-section">3. SECURITY CONTROLS &amp; PRODUCTION POSTURE</div>', unsafe_allow_html=True)
 st.markdown(
     """
     <div class="noc-panel">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.9rem;font-size:0.8rem;color:#CBD5E1;">
-        <div><strong style="color:#00A8FF;">API Authentication</strong><br>Constant-time <code>X-API-Key</code> verification via <code>RADIO_API_KEY</code> env var (401 on invalid/missing key in prod).</div>
-        <div><strong style="color:#00A8FF;">SSRF Webhook Protection</strong><br><code>webhook_url</code> enforces HTTPS-only and blocks localhost, RFC1918 private IPs, and cloud metadata (<code>169.254.169.254</code>).</div>
-        <div><strong style="color:#00A8FF;">XSS &amp; Injection Defense</strong><br>All dynamic UI fields are HTML-escaped; <code>cell_id</code> validated via strict regex; SQLAlchemy parameterized ORM prevents SQLi.</div>
+        <div><strong style="color:#00A8FF;">API Authentication</strong><br>Constant-time <code>X-API-Key</code> verification via <code>RADIO_API_KEY</code> (returns 401 on missing/invalid key in production).</div>
+        <div><strong style="color:#00A8FF;">SSRF Webhook Protection</strong><br>Outbound webhooks enforce HTTPS-only and block localhost, private RFC1918 networks, and cloud metadata IPs.</div>
+        <div><strong style="color:#00A8FF;">XSS &amp; Injection Defense</strong><br>All dynamic UI fields are HTML-escaped; cell IDs are regex-validated; SQLAlchemy parameterized ORM prevents SQLi.</div>
         <div><strong style="color:#00A8FF;">DoS &amp; Header Hardening</strong><br>Batch size capped (5,000 rows), CSV upload capped (25 MB), plus <code>X-Frame-Options: DENY</code> &amp; <code>nosniff</code> headers.</div>
-      </div>
-    </div>
-    <div class="noc-panel">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:#00A8FF;font-weight:700;letter-spacing:.1em;margin-bottom:0.45rem;">
-        MLOPS QUICK COMMANDS
-      </div>
-      <div style="font-size:0.8rem;color:#CBD5E1;line-height:1.8;">
-        • <strong>Re-run full benchmark + MLflow logging:</strong> <code>python -m app.radio.evaluate</code><br>
-        • <strong>Inspect MLflow runs &amp; confusion matrices:</strong> <code>mlflow ui</code><br>
-        • <strong>Run FastAPI real-time scoring &amp; ingestion API:</strong> <code>uvicorn app.radio.api:app --reload</code>
       </div>
     </div>
     """,

@@ -292,19 +292,3 @@ if "last_rop_result" in st.session_state:
             )
     else:
         st.success("All cells in this ROP batch scored NOMINAL — zero anomalies detected.")
-
-st.markdown(
-    """
-    <div class="noc-panel" style="margin-top:1.1rem;">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:#00A8FF;font-weight:700;letter-spacing:.1em;margin-bottom:0.45rem;">
-        AUTOMATED BACKGROUND FEEDER CLI (ERICSSON ENM INTEGRATION PATTERN)
-      </div>
-      <div style="font-size:0.8rem;color:#CBD5E1;line-height:1.8;">
-        • <strong>Continuous simulated ROP stream:</strong> <code>python -m app.radio.feeder --mode simulated --interval 5 --batches 10</code><br>
-        • <strong>Watch a CSV drop folder (ENM export style):</strong> <code>python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox</code><br>
-        • <strong>Replay your own CSV one 15-min ROP at a time:</strong> <code>python -m app.radio.feeder --mode replay --csv path/to/my_data.csv</code>
-      </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
