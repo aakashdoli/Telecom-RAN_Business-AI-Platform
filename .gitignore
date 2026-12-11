@@ -3,7 +3,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 venv/
+.venv/
 .env
+.pytest_cache/
+.ruff_cache/
+
+# MLflow & generated model artifacts
+mlruns/
+mlartifacts/
+models/
 
 # Data & Database
 *.db

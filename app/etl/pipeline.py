@@ -67,6 +67,16 @@ class ETLPipeline:
         finally:
             self.db.close()
 
+    def process_radio_csv(self, file_path: str, replace: bool = True) -> int:
+        """Ingest Radio Network Cell KPI CSV into the `cell_kpis` table."""
+        from app.radio.loader import RadioETLPipeline
+
+        loader = RadioETLPipeline(db=self.db)
+        try:
+            return loader.process_csv(file_path, replace=replace)
+        finally:
+            self.db.close()
+
 if __name__ == "__main__":
     pipeline = ETLPipeline()
     pipeline.process_csv('data/enterprise_operations.csv')

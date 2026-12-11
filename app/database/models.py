@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Float, String, Date, DateTime, JSON, ForeignKey
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String
 from sqlalchemy.orm import declarative_base, relationship
 from datetime import datetime
 
@@ -60,3 +60,47 @@ class ForecastResult(Base):
     upper_bound = Column(Float)
     model_version = Column(String)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CellKPI(Base):
+    __tablename__ = "cell_kpis"
+
+    id = Column(Integer, primary_key=True)
+    timestamp = Column(DateTime, nullable=False, index=True)
+    cell_id = Column(String(64), nullable=False, index=True)
+    traffic_gb = Column(Float, nullable=False)
+    active_users = Column(Float, nullable=False)
+    prb_utilization_pct = Column(Float, nullable=False)
+    drop_call_rate_pct = Column(Float, nullable=False)
+    handover_success_pct = Column(Float, nullable=False)
+    avg_sinr_db = Column(Float, nullable=False)
+    throughput_mbps = Column(Float, nullable=False)
+    is_anomaly = Column(Boolean, default=False, index=True)
+    anomaly_type = Column(String(32), default="normal")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("ix_cell_kpis_cell_ts", "cell_id", "timestamp"),
+    )
+
+
+class RadioAlert(Base):
+    __tablename__ = "radio_alerts"
+
+    id = Column(Integer, primary_key=True)
+    timestamp = Column(DateTime, nullable=False, index=True)
+    cell_id = Column(String(64), nullable=False, index=True)
+    model_name = Column(String(64), nullable=False)
+    anomaly_score = Column(Float, nullable=False)
+    severity = Column(String(16), nullable=False, default="High")
+    likely_cause = Column(String(32), nullable=False)
+    actual_anomaly_type = Column(String(32), default="unknown")
+    top_kpis = Column(JSON, nullable=True)
+    explanation = Column(String, nullable=False)
+    next_check = Column(String, nullable=True)
+    explanation_source = Column(String(32), default="template")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("ix_radio_alerts_cell_ts", "cell_id", "timestamp"),
+    )
