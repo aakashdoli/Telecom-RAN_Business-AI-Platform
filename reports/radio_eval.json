@@ -1,0 +1,143 @@
+{
+  "generated_at_utc": "2026-12-11T12:38:30.520742+00:00",
+  "dataset_source": "simulated(cells=50,days=14,seed=42)",
+  "n_cells": 50,
+  "n_train": 48000,
+  "n_test": 19200,
+  "n_test_anomalies": 384,
+  "best_model": "lof_novelty",
+  "results": [
+    {
+      "model": "lof_novelty",
+      "precision": 0.7995689655172413,
+      "recall": 0.9661458333333334,
+      "f1": 0.875,
+      "pr_auc": 0.9726945318955995,
+      "roc_auc": 0.9993785763003118,
+      "fit_time_sec": 0.358,
+      "per_type_recall": {
+        "outage": 1.0,
+        "congestion": 0.8817204301075269,
+        "interference": 0.9791666666666666,
+        "handover_failure": 1.0
+      },
+      "confusion_matrix": [
+        [
+          18723,
+          93
+        ],
+        [
+          13,
+          371
+        ]
+      ],
+      "n_predicted_anomalies": 464,
+      "mlflow_run_id": "025147d737134bcfa0f8769259a18331"
+    },
+    {
+      "model": "rolling_zscore",
+      "precision": 0.7134020618556701,
+      "recall": 0.9010416666666666,
+      "f1": 0.7963176064441887,
+      "pr_auc": 0.8272986088282401,
+      "roc_auc": 0.9966058363449547,
+      "fit_time_sec": 0.002,
+      "per_type_recall": {
+        "outage": 1.0,
+        "congestion": 0.6774193548387096,
+        "interference": 0.9166666666666666,
+        "handover_failure": 1.0
+      },
+      "confusion_matrix": [
+        [
+          18677,
+          139
+        ],
+        [
+          38,
+          346
+        ]
+      ],
+      "n_predicted_anomalies": 485,
+      "mlflow_run_id": "d21f60c7457e4c00a45af9dbf6bcc721"
+    },
+    {
+      "model": "isolation_forest",
+      "precision": 0.7115384615384616,
+      "recall": 0.7708333333333334,
+      "f1": 0.74,
+      "pr_auc": 0.8576841914808049,
+      "roc_auc": 0.9969465813669217,
+      "fit_time_sec": 0.882,
+      "per_type_recall": {
+        "outage": 1.0,
+        "congestion": 1.0,
+        "interference": 0.7708333333333334,
+        "handover_failure": 0.2826086956521739
+      },
+      "confusion_matrix": [
+        [
+          18696,
+          120
+        ],
+        [
+          88,
+          296
+        ]
+      ],
+      "n_predicted_anomalies": 416,
+      "mlflow_run_id": "a645332535954b94a2ea332c57337bb2"
+    },
+    {
+      "model": "mlp_autoencoder",
+      "precision": 0.4591503267973856,
+      "recall": 0.7317708333333334,
+      "f1": 0.5642570281124498,
+      "pr_auc": 0.6819841120407659,
+      "roc_auc": 0.9915938950449972,
+      "fit_time_sec": 1.547,
+      "per_type_recall": {
+        "outage": 1.0,
+        "congestion": 0.8817204301075269,
+        "interference": 0.041666666666666664,
+        "handover_failure": 1.0
+      },
+      "confusion_matrix": [
+        [
+          18485,
+          331
+        ],
+        [
+          103,
+          281
+        ]
+      ],
+      "n_predicted_anomalies": 612,
+      "mlflow_run_id": "f8d28d3a62f44ba2b9a560eac7871c58"
+    }
+  ],
+  "cause_eval_detected": {
+    "mode": "template",
+    "evaluated_alerts": 371,
+    "matches": 371,
+    "cause_match_rate": 1.0,
+    "per_type_match_rate": {
+      "outage": 1.0,
+      "congestion": 1.0,
+      "interference": 1.0,
+      "handover_failure": 1.0
+    }
+  },
+  "cause_eval_injected": {
+    "mode": "template",
+    "evaluated_alerts": 384,
+    "matches": 384,
+    "cause_match_rate": 1.0,
+    "per_type_match_rate": {
+      "outage": 1.0,
+      "congestion": 1.0,
+      "interference": 1.0,
+      "handover_failure": 1.0
+    }
+  }
+}
