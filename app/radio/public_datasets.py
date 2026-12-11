@@ -2,9 +2,8 @@
 
 Supported public operator formats:
   1. Canonical 7-KPI schema (simulated or custom operator exports)
-  2. Real 4G LTE 33-Cell OSS Dataset (`Time;CellName;PRBUsageUL;PRBUsageDL;...;Unusual`)
-     from Kaggle / GitHub `mahmoudalbardan/NetworkPerformanceAnalysis` (36,904 real rows)
-  3. Ericsson Outlier Nexus (`EON1-Cell-U`) 15-min ROP KPI tables (`Timestamp`, `A..J`)
+  2. Public 4G LTE 33-Cell OSS Dataset (`Time;CellName;PRBUsageUL;PRBUsageDL;...;Unusual`, 36,904 rows)
+  3. Standard 15-min Lettered ROP KPI tables (`Timestamp`, `A..J` + anomaly label columns)
 """
 
 from __future__ import annotations
@@ -115,8 +114,8 @@ def map_public_lte_33cells(raw: pd.DataFrame, start_date: str = "2026-03-01") ->
     return out.sort_values(["cell_id", "timestamp"]).reset_index(drop=True)
 
 
-def map_ericsson_eon(raw: pd.DataFrame, cell_id: str = "EON_CELL_01") -> pd.DataFrame:
-    """Map an Ericsson Outlier Nexus (`EON1-Cell`) 15-min ROP table to canonical schema."""
+def map_rop_lettered_kpis(raw: pd.DataFrame, cell_id: str = "ROP_CELL_01") -> pd.DataFrame:
+    """Map a 15-min lettered ROP KPI table (`Timestamp`, `A..J`) to the canonical 7-KPI schema."""
     df = raw.copy()
     ts_col = "Timestamp" if "Timestamp" in df.columns else "timestamp"
     ts = pd.to_datetime(df[ts_col])
@@ -126,7 +125,7 @@ def map_ericsson_eon(raw: pd.DataFrame, cell_id: str = "EON_CELL_01") -> pd.Data
             return pd.to_numeric(df[name], errors="coerce").fillna(default).to_numpy(dtype=float)
         return np.full(len(df), default, dtype=float)
 
-    # Normalize EON lettered KPIs into realistic physical ranges while preserving anomaly spikes
+    # Map lettered KPIs into physical ranges while preserving anomaly spikes
     a = np.maximum(_col("A", 1.0), 0.0)
     b = np.maximum(_col("B", 50.0), 0.0)
     c = np.clip(_col("C", 45.0), 0.0, 100.0)
@@ -153,14 +152,14 @@ def map_ericsson_eon(raw: pd.DataFrame, cell_id: str = "EON_CELL_01") -> pd.Data
             "avg_sinr_db": np.round(f, 3),
             "throughput_mbps": np.round(g, 2),
             "is_anomaly": any_anom.to_numpy(dtype=int),
-            "anomaly_type": np.where(any_anom == 1, "eon_anomaly", "normal"),
+            "anomaly_type": np.where(any_anom == 1, "rop_anomaly", "normal"),
         }
     )
     return out.sort_values(["cell_id", "timestamp"]).reset_index(drop=True)
 
 
 def load_public_or_canonical_csv(csv_path: str | Path) -> tuple[pd.DataFrame, str]:
-    """Auto-detect public telecom CSV format (LTE 33-cell, Ericsson EON, or canonical) and load."""
+    """Auto-detect public telecom CSV format (LTE 33-cell, lettered ROP, or canonical) and load."""
     raw = _read_csv_flexible(csv_path)
     cols = set(raw.columns)
 
@@ -180,10 +179,10 @@ def load_public_or_canonical_csv(csv_path: str | Path) -> tuple[pd.DataFrame, st
         return map_public_lte_33cells(raw), "public_lte_4g_33cells"
 
     if ("Timestamp" in cols or "timestamp" in cols) and {"A", "B", "C"}.issubset(cols):
-        return map_ericsson_eon(raw), "ericsson_eon"
+        return map_rop_lettered_kpis(raw), "rop_lettered_kpis"
 
     missing = [col for col in REQUIRED_COLUMNS if col not in cols]
     raise ValueError(
         f"CSV is missing required radio KPI columns: {missing}. "
-        "Supported schemas: canonical 7-KPI CSV, public 4G LTE 33-cell OSS CSV, or Ericsson EON CSV."
+        "Supported schemas: canonical 7-KPI CSV, public 4G LTE 33-cell OSS CSV, or 15-min lettered ROP CSV."
     )

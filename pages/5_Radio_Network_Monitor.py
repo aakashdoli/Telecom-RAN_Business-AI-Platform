@@ -8,8 +8,8 @@ import streamlit as st
 from app.radio.simulate import ANOMALY_TYPES, KPI_COLUMNS
 from app.radio.ui_theme import (
     CAUSE_COLORS,
-    ERICSSON_PLOTLY,
     KPI_LABELS,
+    NOC_PLOTLY,
     ensure_radio_data_ready,
     load_cell_series,
     render_radio_shell,
@@ -176,7 +176,7 @@ if len(cell_alerts) > 0:
         )
 
 fig_ts.update_layout(
-    **ERICSSON_PLOTLY,
+    **NOC_PLOTLY,
     title=dict(
         text=f"<b>{selected_cell}</b> · {KPI_LABELS.get(selected_kpi, selected_kpi)}",
         font=dict(size=14, color="#E6EDF7"),
@@ -221,7 +221,7 @@ for idx, (kpi_col, trace_color) in enumerate(sub_specs):
                     )
                 )
         mini.update_layout(
-            **ERICSSON_PLOTLY,
+            **NOC_PLOTLY,
             title=dict(text=KPI_LABELS[kpi_col], font=dict(size=12, color="#CBD5E1")),
             height=225,
             showlegend=False,
@@ -252,7 +252,7 @@ if len(alerts_df) > 0:
         aspect="auto",
     )
     fig_hm.update_layout(
-        **ERICSSON_PLOTLY,
+        **NOC_PLOTLY,
         title=dict(text="Alert Concentration Across Top 22 Active Cells", font=dict(size=13, color="#E6EDF7")),
         height=440,
     )

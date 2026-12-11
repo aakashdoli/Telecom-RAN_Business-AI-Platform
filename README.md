@@ -42,7 +42,7 @@ business-analytics-dashboard/
 │   ├── radio/          # Radio Network KPI simulator, features, ML detectors, MLflow, FastAPI, explainer
 │   ├── utils/          # Styling system & data generation
 │   └── etl/            # High-performance ETL pipeline
-├── pages/              # Business Suite (1–4) + Ericsson NOC Radio Suite (5–8)
+├── pages/              # Business Suite (1–4) + RAN NOC Radio Suite (5–8)
 ├── reports/            # Generated evaluation reports (radio_eval.md)
 ├── tests/              # Pytest unit & API test suite
 ├── main.py             # Entry point & Security
@@ -67,7 +67,7 @@ streamlit run main.py
 1. **Login**: `admin` / `admin123`.
 2. **AI Co-Pilot**: Ask business questions (*"Which region has the highest revenue?"*) **or** Radio Network questions (*"Give me a radio network status overview"*, *"Tell me about CELL_027"*, *"Explain recent radio interference alerts"*).
 3. **Executive Dashboard**: View global health scores and growth metrics.
-4. **Radio Network Suite**: Click **📡 Radio Monitor** from the top bar, then switch cleanly across 4 single-purpose Ericsson NOC screens:
+4. **Radio Network Suite**: Select **Radio Network Intelligence** from the opening Hub, then switch cleanly across 4 single-purpose NOC screens:
    - **1. Cell Telemetry** (`pages/5_Radio_Network_Monitor.py`) — KPI traces, correlated sector signatures & alert heatmap
    - **2. Alert Triage** (`pages/6_Radio_Alert_Triage.py`) — Fault breakdown & plain-English incident cards with next checks
    - **3. Live ROP Stream** (`pages/7_Radio_Live_Ingestion.py`) — Emit live 15-min ROP batches, stream custom/public 4G LTE CSVs & test webhooks
@@ -102,7 +102,7 @@ streamlit run main.py
 
 # 5. Stream live 15-min ROP batches into FastAPI /ingest/rop (pluggable source adapters)
 python -m app.radio.feeder --mode simulated --interval 5 --batches 5
-python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox        # ENM file-drop pattern
+python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox        # OSS file-drop pattern
 python -m app.radio.feeder --mode replay --csv path/to/your_ran_kpis.csv # Replay your own CSV
 ```
 
@@ -111,9 +111,9 @@ python -m app.radio.feeder --mode replay --csv path/to/your_ran_kpis.csv # Repla
 ```text
 Cell Tower Counters (15-min ROP)
    ├── SimulatedROPSource      (built-in live telecom stream)
-   ├── CSVDropFolderROPSource  (watches inbox folder like Ericsson ENM PM exports)
+   ├── CSVDropFolderROPSource  (watches inbox folder like 3GPP OSS PM exports)
    ├── CSVReplayROPSource      (replays any real CSV one 15-min ROP at a time)
-   └── Custom ENM / Kafka ROPSource (implement 1 method: next_batch())
+   └── Custom RAN OSS / Kafka ROPSource (implement 1 method: next_batch())
          │
          ▼  HTTP POST /ingest/rop
    FastAPI Scoring Engine (app/radio/api.py)
@@ -155,7 +155,7 @@ Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `38
 
 `app/radio/public_datasets.py` automatically detects and maps:
 - **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, 36,904 real commercial cell rows)
-- **Ericsson Outlier Nexus (`EON1-Cell-U`)** 15-minute ROP KPI tables (`Timestamp`, `A..J` + anomaly labels)
+- **15-Minute Lettered ROP KPI Tables** (`Timestamp`, `A..J` + anomaly label columns)
 - **Canonical 7-KPI CSVs**
 
 > **Honest Real-Data Note**: When evaluated on the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Unsupervised outlier detectors therefore score PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), confirming that high-prevalence labels require supervised classification in production while unsupervised models target rare tail faults.

@@ -121,11 +121,11 @@ class CellAlertsResponse(BaseModel):
 
 
 class ROPIngestRequest(BaseModel):
-    """15-minute Result Output Period (ROP) batch sent by an ENM/RAN feeder."""
+    """15-minute Result Output Period (ROP) batch sent by a RAN OSS/NMS feeder."""
 
     rop_id: Optional[str] = Field(default=None, max_length=64, examples=["ROP-20260316-1900"])
     source: str = Field(
-        default="ran_feeder", max_length=64, examples=["ericsson_enm", "csv_drop", "simulated_rop"]
+        default="ran_feeder", max_length=64, examples=["ran_oss", "csv_drop", "simulated_rop"]
     )
     rows: list[CellKPIRow] = Field(..., min_length=1, max_length=MAX_BATCH_ROWS)
     persist: bool = Field(default=True, description="Persist KPIs and detected alerts into SQL DB.")

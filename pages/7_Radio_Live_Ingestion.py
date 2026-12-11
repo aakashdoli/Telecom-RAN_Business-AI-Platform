@@ -42,12 +42,12 @@ st.markdown(
     <div class="noc-panel">
       <div style="font-size:0.84rem;color:#E6EDF7;line-height:1.6;">
         <strong>Production Connection Flow:</strong>
-        <code>ENM / Public CSV / Live ROP</code> ──► <code>POST /ingest/rop</code> ──►
+        <code>RAN OSS / Public CSV / Live ROP</code> ──► <code>POST /ingest/rop</code> ──►
         <code>ML Anomaly Detector</code> ──► <code>SQLite / PostgreSQL + Alert Cards + HTTPS Webhook</code>
       </div>
       <div style="font-size:0.78rem;color:#8CA0BF;margin-top:0.35rem;">
-        Auto-detects canonical 7-KPI CSVs, the real public <strong>33-cell 4G LTE OSS dataset</strong>, and
-        <strong>Ericsson Outlier Nexus (EON)</strong> tables with zero code changes.
+        Auto-detects canonical 7-KPI CSVs, the public <strong>33-cell 4G LTE OSS dataset</strong>, and
+        <strong>15-min lettered ROP KPI</strong> tables with zero code changes.
       </div>
     </div>
     """,
@@ -106,7 +106,7 @@ with col_sim:
     webhook_input = st.text_input(
         "Optional Alert Webhook URL (HTTPS only; private/metadata IPs blocked)",
         value="",
-        placeholder="https://hooks.slack.com/services/...",
+        placeholder="https://alerts.example.com/webhook",
         key="rop_webhook",
     )
 
@@ -203,7 +203,7 @@ with col_csv:
                     st.session_state["last_rop_result"] = (result, transport)
 
     uploaded_csv = st.file_uploader(
-        "Upload CSV (Canonical 7-KPI, Public 4G LTE 33-Cell OSS, or Ericsson EON)",
+        "Upload CSV (Canonical 7-KPI, Public 4G LTE 33-Cell OSS, or 15-Min Lettered ROP)",
         type=["csv"],
         key="rop_csv_upload",
     )

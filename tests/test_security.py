@@ -50,20 +50,20 @@ def test_api_key_enforcement_and_security_headers(monkeypatch):
     assert health.headers["X-Frame-Options"] == "DENY"
 
     # When RADIO_API_KEY is set, protected endpoints reject missing/wrong keys with 401
-    monkeypatch.setenv("RADIO_API_KEY", "super-secret-ericsson-key")
+    monkeypatch.setenv("RADIO_API_KEY", "super-secret-ran-key")
     resp_unauth = client.get("/alerts/recent")
     assert resp_unauth.status_code == 401
 
     resp_wrong = client.get("/alerts/recent", headers={"X-API-Key": "wrong-key"})
     assert resp_wrong.status_code == 401
 
-    resp_ok = client.get("/alerts/recent", headers={"X-API-Key": "super-secret-ericsson-key"})
+    resp_ok = client.get("/alerts/recent", headers={"X-API-Key": "super-secret-ran-key"})
     assert resp_ok.status_code == 200
 
     # SSRF webhook rejected with 400 on /ingest/rop
     resp_ssrf = client.post(
         "/ingest/rop",
-        headers={"X-API-Key": "super-secret-ericsson-key"},
+        headers={"X-API-Key": "super-secret-ran-key"},
         json={
             "source": "sec_test",
             "persist": False,
@@ -89,7 +89,7 @@ def test_api_key_enforcement_and_security_headers(monkeypatch):
     # Malicious cell_id rejected with 422
     resp_xss = client.post(
         "/score",
-        headers={"X-API-Key": "super-secret-ericsson-key"},
+        headers={"X-API-Key": "super-secret-ran-key"},
         json={
             "rows": [
                 {

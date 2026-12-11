@@ -10,7 +10,7 @@ from sqlalchemy import func
 from app.database.models import AnomalyLog, CellKPI, ForecastResult, KPIResult, OperationalData, RadioAlert
 from app.database.session import SessionLocal, init_db
 from app.radio.evaluate import DEFAULT_REPORT_JSON
-from app.radio.ui_theme import apply_ericsson_noc_theme
+from app.radio.ui_theme import apply_noc_theme
 from app.utils.navigation import render_top_nav
 
 st.set_page_config(
@@ -19,7 +19,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-apply_ericsson_noc_theme()
+apply_noc_theme()
 
 st.markdown(
     """

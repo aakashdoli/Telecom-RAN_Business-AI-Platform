@@ -6,7 +6,7 @@ import streamlit as st
 
 from app.radio.simulate import ANOMALY_TYPES
 from app.radio.ui_theme import (
-    ERICSSON_PLOTLY,
+    NOC_PLOTLY,
     PUBLIC_LTE_REPORT_JSON,
     ensure_radio_data_ready,
     load_json_report,
@@ -80,7 +80,7 @@ fig_rec = px.bar(
     color_discrete_sequence=["#0082F0", "#00D084", "#FFB020", "#A855F7"],
 )
 fig_rec.update_layout(
-    **ERICSSON_PLOTLY,
+    **NOC_PLOTLY,
     title=dict(text="Recall by Fault Class Across Unsupervised Detectors", font=dict(size=13, color="#E6EDF7")),
     height=340,
 )

@@ -8,7 +8,7 @@ from app.radio.security import escape_html_text
 from app.radio.simulate import ANOMALY_TYPES
 from app.radio.ui_theme import (
     CAUSE_COLORS,
-    ERICSSON_PLOTLY,
+    NOC_PLOTLY,
     ensure_radio_data_ready,
     render_radio_shell,
 )
@@ -72,7 +72,7 @@ if len(alerts_df) > 0:
         color_discrete_map={"Critical": "#FF3B5C", "High": "#FFB020"},
     )
     fig_dist.update_layout(
-        **ERICSSON_PLOTLY,
+        **NOC_PLOTLY,
         title=dict(text="Detected Incidents by Classified Root Cause", font=dict(size=13, color="#E6EDF7")),
         height=270,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, bgcolor="rgba(0,0,0,0)"),

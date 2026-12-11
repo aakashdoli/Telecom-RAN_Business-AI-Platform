@@ -1,14 +1,14 @@
 """Pluggable RAN 15-minute ROP (Result Output Period) Stream Feeder.
 
-Mirrors the real Ericsson ENM -> Data Pipeline -> Scoring API architecture using
+Mirrors a standard 3GPP RAN OSS -> Data Pipeline -> Scoring API architecture using
 an adapter pattern (`ROPSource`). Operators can swap the data source without
 modifying scoring, storage, or alerting code:
 
   - SimulatedROPSource     : Live 15-minute synthetic cell tower counter stream
-  - CSVDropFolderROPSource : Watches a drop folder for incoming PM CSV files (ENM pattern)
+  - CSVDropFolderROPSource : Watches a drop folder for incoming PM CSV files (OSS export pattern)
   - CSVReplayROPSource     : Replays any real historical CSV one 15-min ROP at a time
 
-To integrate real Ericsson ENM / 3GPP TS 28.532 PM counters in production,
+To integrate real 3GPP TS 28.532 PM counters in production,
 implement a single `ROPSource` subclass returning the 7 standardized KPI fields.
 """
 
@@ -180,7 +180,7 @@ class SimulatedROPSource(ROPSource):
 
 
 class CSVDropFolderROPSource(ROPSource):
-    """Watches a folder for incoming PM CSV files (Ericsson ENM file-drop pattern)."""
+    """Watches a folder for incoming PM CSV files (3GPP OSS file-drop pattern)."""
 
     source_name = "csv_drop_folder"
 

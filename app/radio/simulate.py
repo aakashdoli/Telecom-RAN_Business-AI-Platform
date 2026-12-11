@@ -325,7 +325,7 @@ def generate_radio_kpis(
 
 
 def load_radio_csv(csv_path: str | Path) -> pd.DataFrame:
-    """Load and validate a canonical or public telecom KPI CSV (LTE 33-cell, Ericsson EON)."""
+    """Load and validate a canonical or public telecom KPI CSV (LTE 33-cell, 15-min ROP)."""
     from app.radio.public_datasets import load_public_or_canonical_csv
 
     df, _ = load_public_or_canonical_csv(csv_path)

@@ -1,4 +1,4 @@
-"""Shared Ericsson-inspired NOC theme, sub-navigation, and cached loaders for Radio Suite pages."""
+"""Shared industrial NOC theme, sub-navigation, and cached loaders for Radio Suite pages."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from app.radio.security import escape_html_text
 from app.utils.navigation import render_top_nav
 from app.utils.styles import apply_custom_styles
 
-ERICSSON_PLOTLY = dict(
+NOC_PLOTLY = dict(
     template="plotly_dark",
     paper_bgcolor="#0B1222",
     plot_bgcolor="#080E1B",
@@ -55,8 +55,8 @@ RADIO_SUBPAGES = [
 ]
 
 
-def apply_ericsson_noc_theme() -> None:
-    """Apply the Ericsson-inspired dark NOC stylesheet scoped strictly to Radio pages."""
+def apply_noc_theme() -> None:
+    """Apply the dark industrial NOC stylesheet scoped strictly to Radio and Hub pages."""
     apply_custom_styles()
     st.markdown(
         """
@@ -299,7 +299,7 @@ def apply_ericsson_noc_theme() -> None:
 
 def render_radio_shell(active_key: str, title: str, subtitle: str, best_model_lbl: str = "LOF_NOVELTY") -> None:
     """Render clean brand header, single-row Radio Suite navigation, and NOC page banner."""
-    apply_ericsson_noc_theme()
+    apply_noc_theme()
     render_top_nav(show_links=False)
 
     cols = st.columns([0.75, 1.1, 1.05, 1.15, 1.05])

@@ -1,4 +1,4 @@
-"""Tests for public telecom operator dataset adapters (LTE 33-cell OSS & Ericsson EON)."""
+"""Tests for public telecom operator dataset adapters (LTE 33-cell OSS & 15-min lettered ROP)."""
 
 from pathlib import Path
 
@@ -22,8 +22,8 @@ def test_public_lte_33cells_semicolon_csv_adapter(tmp_path: Path):
     assert df["is_anomaly"].sum() == 1
 
 
-def test_ericsson_eon_csv_adapter(tmp_path: Path):
-    csv_file = tmp_path / "eon1.csv"
+def test_rop_lettered_kpis_csv_adapter(tmp_path: Path):
+    csv_file = tmp_path / "rop_lettered.csv"
     csv_file.write_text(
         "Timestamp,A,B,C,D,E,F,G,label_A\n"
         "2026-03-01 00:00:00,2.5,60,42.0,0.5,98.8,15.5,48.0,0\n"
@@ -31,7 +31,7 @@ def test_ericsson_eon_csv_adapter(tmp_path: Path):
         encoding="utf-8",
     )
     df, fmt = load_public_or_canonical_csv(csv_file)
-    assert fmt == "ericsson_eon"
+    assert fmt == "rop_lettered_kpis"
     assert len(df) == 2
     assert df["is_anomaly"].tolist() == [0, 1]
-    assert df["anomaly_type"].tolist() == ["normal", "eon_anomaly"]
+    assert df["anomaly_type"].tolist() == ["normal", "rop_anomaly"]
