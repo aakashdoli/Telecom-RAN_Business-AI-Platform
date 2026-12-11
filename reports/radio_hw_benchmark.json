@@ -1,0 +1,74 @@
+{
+  "generated_at_utc": "2026-12-11 15:05:25 UTC",
+  "environment": {
+    "device": "CPU-only (no GPU)",
+    "cpu_model": "Apple M3",
+    "cpu_cores": 8,
+    "os": "Darwin 27.2.0 (arm64)",
+    "python_version": "3.11.16",
+    "sklearn_version": "1.4.1.post1"
+  },
+  "n_train_rows": 48000,
+  "n_features": 64,
+  "n_warmup": 5,
+  "n_repeats": 30,
+  "pipeline_size_mb": 0.2189,
+  "results": [
+    {
+      "model": "rolling_zscore",
+      "fit_time_sec": 0.002,
+      "latency_50_p50_ms": 0.008,
+      "latency_50_p95_ms": 0.01,
+      "latency_50_mean_ms": 0.008,
+      "latency_1000_p50_ms": 0.042,
+      "latency_1000_p95_ms": 0.042,
+      "latency_1000_mean_ms": 0.042,
+      "model_size_mb": 0.0002,
+      "bundle_size_mb": 0.2191,
+      "peak_mem_50_mb": 0.026,
+      "peak_mem_1000_mb": 0.3922
+    },
+    {
+      "model": "mlp_autoencoder",
+      "fit_time_sec": 1.187,
+      "latency_50_p50_ms": 0.069,
+      "latency_50_p95_ms": 0.075,
+      "latency_50_mean_ms": 0.07,
+      "latency_1000_p50_ms": 0.405,
+      "latency_1000_p95_ms": 1.575,
+      "latency_1000_mean_ms": 0.535,
+      "model_size_mb": 0.036,
+      "bundle_size_mb": 0.2556,
+      "peak_mem_50_mb": 0.031,
+      "peak_mem_1000_mb": 0.5517
+    },
+    {
+      "model": "isolation_forest",
+      "fit_time_sec": 0.838,
+      "latency_50_p50_ms": 1.778,
+      "latency_50_p95_ms": 1.815,
+      "latency_50_mean_ms": 1.781,
+      "latency_1000_p50_ms": 8.386,
+      "latency_1000_p95_ms": 9.06,
+      "latency_1000_mean_ms": 8.619,
+      "model_size_mb": 2.4089,
+      "bundle_size_mb": 2.6765,
+      "peak_mem_50_mb": 0.0274,
+      "peak_mem_1000_mb": 0.3029
+    },
+    {
+      "model": "lof_novelty",
+      "fit_time_sec": 0.387,
+      "latency_50_p50_ms": 1.595,
+      "latency_50_p95_ms": 1.839,
+      "latency_50_mean_ms": 1.615,
+      "latency_1000_p50_ms": 19.086,
+      "latency_1000_p95_ms": 20.349,
+      "latency_1000_mean_ms": 18.685,
+      "model_size_mb": 4.8351,
+      "bundle_size_mb": 5.0538,
+      "peak_mem_50_mb": 0.1396,
+      "peak_mem_1000_mb": 1.2823
+    }
+  ]
+}

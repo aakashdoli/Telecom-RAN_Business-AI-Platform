@@ -68,38 +68,63 @@ def format_results_markdown(
             "|---|---:|---:|---:|---:|",
         ]
     )
+
+    def _fmt_rec(val: Optional[float]) -> str:
+        return f"{val:.4f}" if val is not None else "N/A (no fault types in this dataset)"
+
     for r in results:
         ptr = r["per_type_recall"]
         lines.append(
-            f"| `{r['model']}` | {ptr.get('outage', 0.0):.4f} | {ptr.get('congestion', 0.0):.4f} | "
-            f"{ptr.get('interference', 0.0):.4f} | {ptr.get('handover_failure', 0.0):.4f} |"
+            f"| `{r['model']}` | {_fmt_rec(ptr.get('outage'))} | {_fmt_rec(ptr.get('congestion'))} | "
+            f"{_fmt_rec(ptr.get('interference'))} | {_fmt_rec(ptr.get('handover_failure'))} |"
         )
 
+    explainer_mode = cause_eval_detected.get("mode", "template")
+    has_fault_types = any(
+        any(r["per_type_recall"].get(t) is not None for t in ANOMALY_TYPES) for r in results
+    )
     lines.extend(
         [
             "",
-            "## Alert Explanation Cause-Match Rate",
+            "## Alert Explanation Mode",
             "",
-            f"- **Explainer Mode**: `{cause_eval_detected['mode']}`",
-            (
-                f"- **On True-Positive Test Alerts ({best_model})**: "
-                f"{cause_eval_detected['matches']}/{cause_eval_detected['evaluated_alerts']} "
-                f"({cause_eval_detected['cause_match_rate'] * 100:.1f}%)"
-            ),
-            (
-                f"- **On All Injected Test Anomalies**: "
-                f"{cause_eval_injected['matches']}/{cause_eval_injected['evaluated_alerts']} "
-                f"({cause_eval_injected['cause_match_rate'] * 100:.1f}%)"
-            ),
-            "",
-            "| Anomaly Type | Match Rate (True-Positive Alerts) | Match Rate (All Injected Test) |",
-            "|---|---:|---:|",
+            f"- **Explainer Mode**: `{explainer_mode}`",
         ]
     )
-    for atype in ANOMALY_TYPES:
-        r_det = cause_eval_detected["per_type_match_rate"].get(atype, 0.0) * 100.0
-        r_inj = cause_eval_injected["per_type_match_rate"].get(atype, 0.0) * 100.0
-        lines.append(f"| `{atype}` | {r_det:.1f}% | {r_inj:.1f}% |")
+    if not has_fault_types:
+        lines.append(
+            "- **Cause-Match Evaluation**: N/A (no fault types in this dataset; binary anomaly label only)."
+        )
+    elif explainer_mode == "template":
+        lines.append(
+            "- **Cause-Match Evaluation**: Not reported in offline `template` mode. "
+            "The template fallback uses deterministic KPI threshold rules that mirror the simulated fault "
+            "definitions, so reporting a match percentage in template mode would be circular. "
+            "Set `GEMINI_API_KEY` (or AWS Bedrock credentials) and run `python -m app.radio.evaluate --use-llm` "
+            "to measure genuine LLM cause-match accuracy."
+        )
+    else:
+        lines.extend(
+            [
+                (
+                    f"- **On True-Positive Test Alerts ({best_model})**: "
+                    f"{cause_eval_detected['matches']}/{cause_eval_detected['evaluated_alerts']} "
+                    f"({cause_eval_detected['cause_match_rate'] * 100:.1f}%)"
+                ),
+                (
+                    f"- **On All Injected Test Anomalies**: "
+                    f"{cause_eval_injected['matches']}/{cause_eval_injected['evaluated_alerts']} "
+                    f"({cause_eval_injected['cause_match_rate'] * 100:.1f}%)"
+                ),
+                "",
+                "| Anomaly Type | Match Rate (True-Positive Alerts) | Match Rate (All Injected Test) |",
+                "|---|---:|---:|",
+            ]
+        )
+        for atype in ANOMALY_TYPES:
+            r_det = cause_eval_detected["per_type_match_rate"].get(atype, 0.0) * 100.0
+            r_inj = cause_eval_injected["per_type_match_rate"].get(atype, 0.0) * 100.0
+            lines.append(f"| `{atype}` | {r_det:.1f}% | {r_inj:.1f}% |")
 
     lines.append("")
     return "\n".join(lines)

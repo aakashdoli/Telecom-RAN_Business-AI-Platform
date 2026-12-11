@@ -46,6 +46,7 @@ CAUSE_COLORS = {
 
 PUBLIC_LTE_CSV = Path("data/public_lte_4g_cells.csv")
 PUBLIC_LTE_REPORT_JSON = Path("reports/radio_eval_public_lte.json")
+HW_BENCHMARK_REPORT_JSON = Path("reports/radio_hw_benchmark.json")
 
 RADIO_SUBPAGES = [
     ("telemetry", "01 · Cell Telemetry", "pages/5_Radio_Network_Monitor.py"),

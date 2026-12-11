@@ -92,7 +92,8 @@ def log_detector_run(
             "n_predicted_anomalies": float(metrics["n_predicted_anomalies"]),
         }
         for atype, rec in metrics.get("per_type_recall", {}).items():
-            scalar_metrics[f"recall_{atype}"] = float(rec)
+            if rec is not None:
+                scalar_metrics[f"recall_{atype}"] = float(rec)
 
         mlflow.log_metrics(scalar_metrics)
 

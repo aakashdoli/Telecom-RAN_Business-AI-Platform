@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-11T13:20:52.817308+00:00",
+  "generated_at_utc": "2026-12-11T15:04:30.096538+00:00",
   "dataset_source": "csv:data/public_lte_4g_cells.csv",
   "n_cells": 33,
   "n_train": 25308,
@@ -14,12 +14,12 @@
       "f1": 0.42654566080544526,
       "pr_auc": 0.2709750135747386,
       "roc_auc": 0.4981094777284485,
-      "fit_time_sec": 1.347,
+      "fit_time_sec": 1.281,
       "per_type_recall": {
-        "outage": 0.0,
-        "congestion": 0.0,
-        "interference": 0.0,
-        "handover_failure": 0.0
+        "outage": null,
+        "congestion": null,
+        "interference": null,
+        "handover_failure": null
       },
       "confusion_matrix": [
         [
@@ -41,12 +41,12 @@
       "f1": 0.41544998068752415,
       "pr_auc": 0.2865889453914606,
       "roc_auc": 0.5225862806237778,
-      "fit_time_sec": 0.296,
+      "fit_time_sec": 0.322,
       "per_type_recall": {
-        "outage": 0.0,
-        "congestion": 0.0,
-        "interference": 0.0,
-        "handover_failure": 0.0
+        "outage": null,
+        "congestion": null,
+        "interference": null,
+        "handover_failure": null
       },
       "confusion_matrix": [
         [
@@ -70,10 +70,10 @@
       "roc_auc": 0.5181273061576568,
       "fit_time_sec": 0.002,
       "per_type_recall": {
-        "outage": 0.0,
-        "congestion": 0.0,
-        "interference": 0.0,
-        "handover_failure": 0.0
+        "outage": null,
+        "congestion": null,
+        "interference": null,
+        "handover_failure": null
       },
       "confusion_matrix": [
         [
@@ -95,12 +95,12 @@
       "f1": 0.29699748557905636,
       "pr_auc": 0.27390067678758256,
       "roc_auc": 0.5049316843884808,
-      "fit_time_sec": 0.532,
+      "fit_time_sec": 0.528,
       "per_type_recall": {
-        "outage": 0.0,
-        "congestion": 0.0,
-        "interference": 0.0,
-        "handover_failure": 0.0
+        "outage": null,
+        "congestion": null,
+        "interference": null,
+        "handover_failure": null
       },
       "confusion_matrix": [
         [

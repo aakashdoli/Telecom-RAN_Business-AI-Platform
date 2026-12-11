@@ -95,7 +95,7 @@ Every workspace includes a `← Hub` button in its single-row navigation bar so 
 Click **Open Radio Network Suite** from the Hub to enter the four single-purpose NOC screens. Switch cleanly between them via the top bar (`← Hub` | `01 · Cell Telemetry` | `02 · Alert Triage` | `03 · Live ROP Stream` | `04 · ML & Security`).
 
 #### Screen `01 · Cell Telemetry` (`pages/5_Radio_Network_Monitor.py`)
-- **What it shows**: Top telemetry strip (Monitored Cells, Active Alerts, Best Detector F1/PR-AUC, Root-Cause Match Rate), interactive cell selector (`CELL_001`–`CELL_050`), primary KPI time-series chart with color-coded fault diamonds (`outage`, `congestion`, `interference`, `handover_failure`), four correlated sector KPI traces (`PRB Utilization`, `DL Throughput`, `Drop Call Rate`, `Handover Success`), and a network-wide **Cell × Hour Alert Density Matrix**.
+- **What it shows**: Top telemetry strip (Monitored Cells, Active Alerts, Best Detector F1/PR-AUC, Alert Explainer Mode), interactive cell selector (`CELL_001`–`CELL_050`), primary KPI time-series chart with color-coded fault diamonds (`outage`, `congestion`, `interference`, `handover_failure`), four correlated sector KPI traces (`PRB Utilization`, `DL Throughput`, `Drop Call Rate`, `Handover Success`), and a network-wide **Cell × Hour Alert Density Matrix**.
 - **How to use it**: Pick any cell and KPI trace to inspect how signal drops, PRB saturation, and throughput degradation align during fault windows; switch between the 4-day unseen test split and the full 14-day window.
 
 ![Screen 01 Cell Telemetry](docs/radio_cell_telemetry.png)
@@ -124,7 +124,7 @@ For continuous automated streaming outside the browser, run the pluggable CLI fe
 ```
 
 #### Screen `04 · ML & Security` (`pages/8_Radio_Model_Benchmark.py`)
-- **What it shows**: Side-by-side comparison of all four unsupervised anomaly detectors on the chronological 4-day unseen test split, per-fault-class recall bar chart, honest validation results on the real public 33-cell 4G LTE OSS dataset, and the active security controls scorecard.
+- **What it shows**: Side-by-side comparison of all four unsupervised anomaly detectors on the chronological 4-day unseen test split, per-fault-class recall bar chart, honest validation results on the real public 33-cell 4G LTE OSS dataset, CPU-only inference latency/size/memory hardware benchmarks, and the active security controls scorecard.
 
 ![Screen 04 ML Benchmark and Security](docs/radio_benchmark_security.png)
 
@@ -173,20 +173,30 @@ Click **Open Executive Dashboard** from the Hub to view corporate revenue, gross
 | `isolation_forest` | 1.0000 | 1.0000 | 0.7708 | 0.2826 |
 | `mlp_autoencoder` | 1.0000 | 0.8817 | 0.0417 | 1.0000 |
 
-### Alert Explanation Cause-Match Rate
+### Alert Explanation Mode
 
-- **Explainer Mode**: Offline `template` fallback (live Gemini / AWS Bedrock enabled automatically when `GEMINI_API_KEY` or AWS credentials are set)
-- **True-Positive Test Alerts (`lof_novelty`)**: `371 / 371` (**100.0%**)
-- **All Injected Test Anomalies**: `384 / 384` (**100.0%**)
+- **Explainer Mode**: Offline `template` fallback (deterministic KPI-grounded rules; live Gemini / AWS Bedrock enrichment activates automatically when `GEMINI_API_KEY` or AWS credentials are set).
+- **Cause-Match Evaluation**: Not reported in offline `template` mode because the template fallback uses deterministic KPI threshold rules that mirror the simulated fault definitions (reporting a match percentage in template mode would be circular). Set `GEMINI_API_KEY` or AWS Bedrock credentials and run `.venv/bin/python -m app.radio.evaluate --use-llm` to measure genuine LLM cause-match accuracy.
+
+### CPU-Only Inference Latency, Model Size & Peak Memory (`reports/radio_hw_benchmark.md`)
+
+Measured strictly on **CPU-only (no GPU)** via `.venv/bin/python -m app.radio.benchmark_hw` (`Apple M3`, 8 logical cores, macOS arm64, Python `3.11.16`, scikit-learn `1.4.1.post1`; 5 warmup + 30 timed `detector.predict(X)` runs on 48,000-row fitted models, uncompressed `joblib.dump` size, `tracemalloc` peak inference memory; shared `RadioFeaturePipeline` size: `0.2189 MB`):
+
+| Model | 50-Cell ROP p50 (ms) | 50-Cell ROP p95 (ms) | 1,000-Cell ROP p50 (ms) | 1,000-Cell ROP p95 (ms) | Model Size (MB) | Peak Mem 50-Cell (MB) | Peak Mem 1,000-Cell (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `rolling_zscore` | 0.008 | 0.010 | 0.042 | 0.042 | 0.0002 | 0.0260 | 0.3922 |
+| `mlp_autoencoder` | 0.069 | 0.075 | 0.405 | 1.575 | 0.0360 | 0.0310 | 0.5517 |
+| `isolation_forest` | 1.778 | 1.815 | 8.386 | 9.060 | 2.4089 | 0.0274 | 0.3029 |
+| `lof_novelty` | 1.595 | 1.839 | 19.086 | 20.349 | 4.8351 | 0.1396 | 1.2823 |
 
 ### Public Operator Dataset Validation (`reports/radio_eval_public_lte.md`)
 
 `app/radio/public_datasets.py` automatically detects and maps three schemas:
-- **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, `36,904` commercial cell rows)
+- **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, `36,904` commercial cell rows) — Source: [NetworkPerformanceAnalysis `data/train.csv`](https://github.com/mahmoudalbardan/NetworkPerformanceAnalysis/blob/main/data/train.csv)
 - **15-Minute Lettered ROP KPI Tables** (`Timestamp`, `A..J` + anomaly label columns)
 - **Canonical 7-KPI CSVs**
 
-> **Honest Real-Data Finding**: On the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Purely unsupervised outlier detectors therefore achieve PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), demonstrating why high-prevalence operational labels require supervised classification in production while unsupervised detectors excel at rare tail faults.
+> **Honest Real-Data Finding**: On the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label is binary-only (no fault-type subclasses; per-fault-type recall is reported as `N/A (no fault types in this dataset)`) and occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Purely unsupervised outlier detectors therefore achieve PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), demonstrating why high-prevalence operational labels require supervised classification in production while unsupervised detectors excel at rare tail faults.
 
 ---
 
@@ -222,7 +232,8 @@ telecom-ran-ai-platform/
 │   ├── etl/               # Enterprise CSV ETL pipeline
 │   ├── forecasting/       # Prophet multi-metric forecasting engine
 │   ├── radio/             # RAN simulator, public dataset adapters, leak-free features,
-│   │                      # 4 ML detectors, MLflow tracking, FastAPI, feeder, explainer, security
+│   │                      # 4 ML detectors, CPU hardware benchmark, MLflow tracking,
+│   │                      # FastAPI, feeder, explainer, security
 │   ├── reporting/         # Executive Markdown report exporter
 │   └── utils/             # Shared styles & minimalist top navigation
 ├── docs/                  # Platform screenshots embedded in README
@@ -235,8 +246,8 @@ telecom-ran-ai-platform/
 │   ├── 6_Radio_Alert_Triage.py       # Radio Screen 02: Plain-English Incident Triage
 │   ├── 7_Radio_Live_Ingestion.py     # Radio Screen 03: Live ROP Stream & CSV Connector
 │   └── 8_Radio_Model_Benchmark.py    # Radio Screen 04: ML Benchmark & Security Posture
-├── reports/               # Generated benchmark reports (radio_eval.md, radio_eval_public_lte.md)
-├── tests/                 # 22 pytest unit, leakage, API, feeder, dataset, Co-Pilot & security tests
+├── reports/               # Generated benchmark reports (radio_eval.md, radio_eval_public_lte.md, radio_hw_benchmark.md)
+├── tests/                 # 23 pytest unit, leakage, API, feeder, dataset, hardware benchmark, Co-Pilot & security tests
 ├── .github/workflows/     # GitHub Actions CI (ruff + pytest on push / PR)
 ├── main.py                # Start Page: Minimalist 4-Card Workspace Hub
 ├── Dockerfile             # Production container image

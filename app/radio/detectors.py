@@ -341,13 +341,13 @@ def evaluate_predictions(
     roc_auc = float(roc_auc_score(y_true_arr, scores_arr)) if has_both_classes else 0.0
     cm = confusion_matrix(y_true_arr, y_pred_arr, labels=[0, 1])
 
-    per_type_recall: dict[str, float] = {}
+    per_type_recall: dict[str, Optional[float]] = {}
     for atype in ANOMALY_TYPES:
         mask = types_arr == atype
         if mask.any():
             per_type_recall[atype] = float(np.mean(y_pred_arr[mask] == 1))
         else:
-            per_type_recall[atype] = 0.0
+            per_type_recall[atype] = None
 
     return {
         "precision": precision,

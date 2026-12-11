@@ -132,10 +132,19 @@ class AICopilot:
                         f"| `{r['model']}` | {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} | {r['pr_auc']:.3f} |"
                     )
                 cause_eval = rep.get("cause_eval_detected", {})
-                lines.append(
-                    f"\nRoot-cause explanation match rate: **{cause_eval.get('cause_match_rate', 0)*100:.1f}%** "
-                    f"({cause_eval.get('matches', 0)}/{cause_eval.get('evaluated_alerts', 0)} true alerts)."
-                )
+                explainer_mode = str(cause_eval.get("mode", "template"))
+                if explainer_mode == "template":
+                    lines.append(
+                        "\nAlert explanation mode: **offline `template`** "
+                        "(deterministic KPI-grounded rules; set `GEMINI_API_KEY` or AWS Bedrock credentials "
+                        "and run `python -m app.radio.evaluate --use-llm` for live LLM evaluation)."
+                    )
+                else:
+                    lines.append(
+                        f"\nAlert explanation mode: **`{explainer_mode}`** "
+                        f"({cause_eval.get('matches', 0)}/{cause_eval.get('evaluated_alerts', 0)} "
+                        f"[{cause_eval.get('cause_match_rate', 0)*100:.1f}%] cause match on true alerts)."
+                    )
                 return {
                     "response": "\n".join(lines),
                     "follow_ups": [

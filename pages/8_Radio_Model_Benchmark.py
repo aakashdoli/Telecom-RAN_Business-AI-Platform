@@ -6,6 +6,7 @@ import streamlit as st
 
 from app.radio.simulate import ANOMALY_TYPES
 from app.radio.ui_theme import (
+    HW_BENCHMARK_REPORT_JSON,
     NOC_PLOTLY,
     PUBLIC_LTE_REPORT_JSON,
     ensure_radio_data_ready,
@@ -21,6 +22,7 @@ st.set_page_config(
 
 _, _, eval_summary = ensure_radio_data_ready()
 public_lte_eval = load_json_report(str(PUBLIC_LTE_REPORT_JSON))
+hw_bench = load_json_report(str(HW_BENCHMARK_REPORT_JSON))
 best_row = eval_summary["results"][0] if eval_summary.get("results") else None
 best_model_name = best_row["model"] if best_row else "lof_novelty"
 
@@ -51,10 +53,18 @@ comp_df = pd.DataFrame(
             "PR-AUC": round(r["pr_auc"], 4),
             "ROC-AUC": round(r["roc_auc"], 4),
             "Fit (s)": round(r["fit_time_sec"], 2),
-            "Outage Rec": round(r["per_type_recall"].get("outage", 0.0), 4),
-            "Congestion Rec": round(r["per_type_recall"].get("congestion", 0.0), 4),
-            "Interference Rec": round(r["per_type_recall"].get("interference", 0.0), 4),
-            "HO Fail Rec": round(r["per_type_recall"].get("handover_failure", 0.0), 4),
+            "Outage Rec": round(r["per_type_recall"].get("outage"), 4)
+            if r["per_type_recall"].get("outage") is not None
+            else "N/A",
+            "Congestion Rec": round(r["per_type_recall"].get("congestion"), 4)
+            if r["per_type_recall"].get("congestion") is not None
+            else "N/A",
+            "Interference Rec": round(r["per_type_recall"].get("interference"), 4)
+            if r["per_type_recall"].get("interference") is not None
+            else "N/A",
+            "HO Fail Rec": round(r["per_type_recall"].get("handover_failure"), 4)
+            if r["per_type_recall"].get("handover_failure") is not None
+            else "N/A",
         }
         for r in res_rows
     ]
@@ -115,8 +125,39 @@ if public_lte_eval:
     )
     st.dataframe(pub_df_tbl, use_container_width=True, hide_index=True)
 
+# ── CPU-Only Hardware Benchmark (Latency, Size, Memory) ───────────────────────
+if hw_bench and hw_bench.get("results"):
+    env = hw_bench.get("environment", {})
+    st.markdown(
+        '<div class="noc-section">3. CPU-ONLY HARDWARE BENCHMARK · INFERENCE LATENCY, MODEL SIZE &amp; PEAK MEMORY</div>',
+        unsafe_allow_html=True,
+    )
+    st.info(
+        f"**Hardware**: `{env.get('device', 'CPU-only')}` · `{env.get('cpu_model', 'CPU')}` "
+        f"({env.get('cpu_cores', '?')} logical cores, {env.get('os', '')}) · "
+        f"Python `{env.get('python_version', '')}` / scikit-learn `{env.get('sklearn_version', '')}`. "
+        f"Measured over {hw_bench.get('n_repeats', 30)} timed runs after {hw_bench.get('n_warmup', 5)} warmups "
+        f"(shared feature pipeline size: `{hw_bench.get('pipeline_size_mb', 0.0):.4f} MB`)."
+    )
+    hw_df = pd.DataFrame(
+        [
+            {
+                "Model": r["model"],
+                "50-Cell p50 (ms)": round(r["latency_50_p50_ms"], 3),
+                "50-Cell p95 (ms)": round(r["latency_50_p95_ms"], 3),
+                "1,000-Cell p50 (ms)": round(r["latency_1000_p50_ms"], 3),
+                "1,000-Cell p95 (ms)": round(r["latency_1000_p95_ms"], 3),
+                "Model Size (MB)": round(r["model_size_mb"], 4),
+                "Peak Mem 50-Cell (MB)": round(r["peak_mem_50_mb"], 4),
+                "Peak Mem 1,000-Cell (MB)": round(r["peak_mem_1000_mb"], 4),
+            }
+            for r in hw_bench["results"]
+        ]
+    )
+    st.dataframe(hw_df, use_container_width=True, hide_index=True)
+
 # ── Security Hardening Posture ─────────────────────────────────────────────────
-st.markdown('<div class="noc-section">3. SECURITY CONTROLS &amp; PRODUCTION POSTURE</div>', unsafe_allow_html=True)
+st.markdown('<div class="noc-section">4. SECURITY CONTROLS &amp; PRODUCTION POSTURE</div>', unsafe_allow_html=True)
 st.markdown(
     """
     <div class="noc-panel">

@@ -57,3 +57,4 @@ def test_copilot_answers_radio_network_queries(tmp_path: Path):
 
         r_model = copilot.ask("Compare radio anomaly detector models")
         assert "Detector" in r_model["response"] or "lof_novelty" in r_model["response"]
+        assert "100.0%" not in r_model["response"]

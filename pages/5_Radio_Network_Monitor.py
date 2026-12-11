@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from app.radio.security import escape_html_text
 from app.radio.simulate import ANOMALY_TYPES, KPI_COLUMNS
 from app.radio.ui_theme import (
     CAUSE_COLORS,
@@ -75,14 +76,20 @@ with c3:
         unsafe_allow_html=True,
     )
 with c4:
-    match_pct = cause_eval.get("cause_match_rate", 0.0) * 100.0
+    explainer_mode = str(cause_eval.get("mode", "template"))
+    if explainer_mode == "template":
+        exp_val = "Template"
+        exp_sub = "Offline grounded KPI rules · LLM optional"
+    else:
+        exp_val = escape_html_text(explainer_mode.upper())
+        exp_sub = "Live LLM grounded alert explainer"
     st.markdown(
         f"""
         <div class="noc-card">
           <div class="noc-card-accent" style="background:#00C2FF;"></div>
-          <div class="noc-card-label">Root-Cause Match Rate</div>
-          <div class="noc-card-val">{match_pct:.1f}%</div>
-          <div class="noc-card-sub">{cause_eval.get('matches', 0)}/{cause_eval.get('evaluated_alerts', 0)} true alerts diagnosed</div>
+          <div class="noc-card-label">Alert Explainer Mode</div>
+          <div class="noc-card-val">{exp_val}</div>
+          <div class="noc-card-sub">{exp_sub}</div>
         </div>
         """,
         unsafe_allow_html=True,
