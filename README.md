@@ -42,7 +42,7 @@ business-analytics-dashboard/
 │   ├── radio/          # Radio Network KPI simulator, features, ML detectors, MLflow, FastAPI, explainer
 │   ├── utils/          # Styling system & data generation
 │   └── etl/            # High-performance ETL pipeline
-├── pages/              # Multi-page SaaS routes (incl. 5_Radio_Network_Monitor.py)
+├── pages/              # Business Suite (1–4) + Ericsson NOC Radio Suite (5–8)
 ├── reports/            # Generated evaluation reports (radio_eval.md)
 ├── tests/              # Pytest unit & API test suite
 ├── main.py             # Entry point & Security
@@ -65,9 +65,13 @@ streamlit run main.py
 
 ## 📈 Usage
 1. **Login**: `admin` / `admin123`.
-2. **AI Co-Pilot**: Navigate to the Co-Pilot page and ask "Which region has the highest revenue?".
+2. **AI Co-Pilot**: Ask business questions (*"Which region has the highest revenue?"*) **or** Radio Network questions (*"Give me a radio network status overview"*, *"Tell me about CELL_027"*, *"Explain recent radio interference alerts"*).
 3. **Executive Dashboard**: View global health scores and growth metrics.
-4. **Radio Network Monitor**: Open **📡 Radio Monitor** from the top navigation bar to inspect cell KPIs, alert heatmaps, detector benchmarks, and plain-English triage explanations.
+4. **Radio Network Suite**: Click **📡 Radio Monitor** from the top bar, then switch cleanly across 4 single-purpose Ericsson NOC screens:
+   - **1. Cell Telemetry** (`pages/5_Radio_Network_Monitor.py`) — KPI traces, correlated sector signatures & alert heatmap
+   - **2. Alert Triage** (`pages/6_Radio_Alert_Triage.py`) — Fault breakdown & plain-English incident cards with next checks
+   - **3. Live ROP Stream** (`pages/7_Radio_Live_Ingestion.py`) — Emit live 15-min ROP batches, stream custom/public 4G LTE CSVs & test webhooks
+   - **4. ML & Security** (`pages/8_Radio_Model_Benchmark.py`) — 4-detector benchmark, real 33-cell 4G LTE validation & security controls
 
 ---
 

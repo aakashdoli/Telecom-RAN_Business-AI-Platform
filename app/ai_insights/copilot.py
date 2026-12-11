@@ -1,6 +1,9 @@
+import json
+from pathlib import Path
+import re
 import pandas as pd
 from sqlalchemy import func
-from app.database.models import OperationalData, AnomalyLog, KPIResult
+from app.database.models import OperationalData, AnomalyLog, KPIResult, CellKPI, RadioAlert
 from app.database.session import SessionLocal
 from loguru import logger
 from datetime import datetime, timedelta
@@ -61,7 +64,14 @@ class AICopilot:
         self.memory.append({"role": "user", "content": query, "ts": datetime.now()})
 
         try:
-            if any(k in q for k in ["cost", "spend", "expensive", "opex"]):
+            radio_keywords = [
+                "radio", "cell", "tower", "sinr", "prb", "handover",
+                "outage", "congestion", "interference", "throughput",
+                "ran", "5g", "4g", "rop", "detector", "lof",
+            ]
+            if any(k in q for k in radio_keywords):
+                result = self._analyse_radio_network(q)
+            elif any(k in q for k in ["cost", "spend", "expensive", "opex"]):
                 result = self._analyse_costs(q)
             elif any(k in q for k in ["revenue", "sales", "growth", "perform"]):
                 result = self._analyse_revenue(q)
@@ -86,6 +96,168 @@ class AICopilot:
 
         self.memory.append({"role": "assistant", "content": result["response"], "ts": datetime.now()})
         return result
+
+    # ── Radio Network Intelligence Handler ─────────────────────────────────────
+
+    def _analyse_radio_network(self, q: str) -> dict:
+        """Answer RAN/telecom questions using live CellKPI, RadioAlert, and eval report data."""
+        total_cells = int(self.db.query(func.count(func.distinct(CellKPI.cell_id))).scalar() or 0)
+        total_alerts = int(self.db.query(func.count(RadioAlert.id)).scalar() or 0)
+
+        if total_cells == 0 and total_alerts == 0:
+            return {
+                "response": (
+                    "**Radio Network Intelligence**\n\n"
+                    "No radio cell KPI data is loaded yet. Run `python -m app.radio.evaluate` "
+                    "or open **📡 Radio Monitor** to initialize the 50-cell RAN dataset."
+                ),
+                "follow_ups": ["Give me an executive health overview", "What is driving our highest costs?"],
+            }
+
+        # 1. Detector / benchmark question
+        if any(k in q for k in ["model", "detector", "benchmark", "lof", "f1", "accuracy", "best model"]):
+            rep_path = Path("reports/radio_eval.json")
+            if rep_path.exists():
+                rep = json.loads(rep_path.read_text(encoding="utf-8"))
+                best = rep["results"][0]
+                lines = [
+                    "**Radio Anomaly Detector Benchmark (4-Day Unseen Test Split)**\n",
+                    f"- **Selected Model**: `{best['model']}` — **F1 {best['f1']:.3f}**, **PR-AUC {best['pr_auc']:.3f}**, **Recall {best['recall']*100:.1f}%**, Precision {best['precision']*100:.1f}%",
+                    "",
+                    "| Detector | Precision | Recall | F1 | PR-AUC |",
+                    "|---|---:|---:|---:|---:|",
+                ]
+                for r in rep["results"]:
+                    lines.append(
+                        f"| `{r['model']}` | {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} | {r['pr_auc']:.3f} |"
+                    )
+                cause_eval = rep.get("cause_eval_detected", {})
+                lines.append(
+                    f"\nRoot-cause explanation match rate: **{cause_eval.get('cause_match_rate', 0)*100:.1f}%** "
+                    f"({cause_eval.get('matches', 0)}/{cause_eval.get('evaluated_alerts', 0)} true alerts)."
+                )
+                return {
+                    "response": "\n".join(lines),
+                    "follow_ups": [
+                        "Which radio cell has the most alerts?",
+                        "Explain recent radio interference alerts",
+                        "Show radio outage incidents",
+                    ],
+                }
+
+        # 2. Specific cell deep dive (e.g. CELL_027)
+        cell_match = re.search(r"cell[_\-\s]?(\d{1,3})", q)
+        if cell_match:
+            cell_id = f"CELL_{int(cell_match.group(1)):03d}"
+            kpi_agg = self.db.query(
+                func.count(CellKPI.id),
+                func.avg(CellKPI.avg_sinr_db),
+                func.avg(CellKPI.prb_utilization_pct),
+                func.avg(CellKPI.throughput_mbps),
+                func.avg(CellKPI.drop_call_rate_pct),
+            ).filter(CellKPI.cell_id == cell_id).first()
+            cell_alerts = (
+                self.db.query(RadioAlert)
+                .filter(RadioAlert.cell_id == cell_id)
+                .order_by(RadioAlert.timestamp.desc())
+                .limit(3)
+                .all()
+            )
+            if kpi_agg and kpi_agg[0]:
+                resp = (
+                    f"**Radio Cell Deep Dive — `{cell_id}`**\n\n"
+                    f"- **Avg SINR**: {kpi_agg[1]:.2f} dB · **Avg PRB Util**: {kpi_agg[2]:.1f}%\n"
+                    f"- **Avg Throughput**: {kpi_agg[3]:.1f} Mbps · **Avg Drop Call Rate**: {kpi_agg[4]:.2f}%\n"
+                    f"- **Recent Alerts Logged**: {len(cell_alerts)} shown below\n\n"
+                )
+                for a in cell_alerts:
+                    resp += (
+                        f"🔴 **[{a.timestamp.strftime('%Y-%m-%d %H:%M')}] {a.likely_cause.replace('_', ' ').upper()}** "
+                        f"(Score {a.anomaly_score:.2f})\n> {a.explanation}\n> *Next check:* {a.next_check}\n\n"
+                    )
+                return {
+                    "response": resp,
+                    "follow_ups": [
+                        "Which radio cell has the most alerts?",
+                        "Compare radio anomaly detector models",
+                        "Explain recent radio congestion alerts",
+                    ],
+                }
+
+        # 3. Specific fault class query (outage / congestion / interference / handover)
+        fault_map = {
+            "outage": "outage",
+            "congestion": "congestion",
+            "interference": "interference",
+            "handover": "handover_failure",
+        }
+        for kw, cause_val in fault_map.items():
+            if kw in q:
+                matches = (
+                    self.db.query(RadioAlert)
+                    .filter(RadioAlert.likely_cause == cause_val)
+                    .order_by(RadioAlert.anomaly_score.desc())
+                    .limit(4)
+                    .all()
+                )
+                total_cause = int(
+                    self.db.query(func.count(RadioAlert.id))
+                    .filter(RadioAlert.likely_cause == cause_val)
+                    .scalar()
+                    or 0
+                )
+                resp = (
+                    f"**Radio Fault Analysis — {cause_val.replace('_', ' ').title()}**\n\n"
+                    f"Detected **{total_cause:,}** `{cause_val}` alerts across the monitored RAN fleet.\n\n"
+                )
+                for a in matches:
+                    resp += (
+                        f"🔴 **`{a.cell_id}` @ {a.timestamp.strftime('%Y-%m-%d %H:%M')}** "
+                        f"(Score {a.anomaly_score:.2f})\n> {a.explanation}\n> *Next check:* {a.next_check}\n\n"
+                    )
+                return {
+                    "response": resp,
+                    "follow_ups": [
+                        "Give me a radio network status overview",
+                        "Compare radio anomaly detector models",
+                        "Which radio cell has the most alerts?",
+                    ],
+                }
+
+        # 4. General Radio Network overview / top alerting cells
+        top_cells = (
+            self.db.query(RadioAlert.cell_id, func.count(RadioAlert.id).label("cnt"))
+            .group_by(RadioAlert.cell_id)
+            .order_by(func.count(RadioAlert.id).desc())
+            .limit(5)
+            .all()
+        )
+        cause_dist = (
+            self.db.query(RadioAlert.likely_cause, func.count(RadioAlert.id).label("cnt"))
+            .group_by(RadioAlert.likely_cause)
+            .order_by(func.count(RadioAlert.id).desc())
+            .all()
+        )
+        resp = (
+            f"**Radio Network Operations Overview**\n\n"
+            f"Monitoring **{total_cells}** 4G/5G radio cells with **{total_alerts:,}** detected anomalies in the test & live stream log.\n\n"
+            f"**Top Alerting Radio Cells:**\n"
+        )
+        for cid, cnt in top_cells:
+            resp += f"- 📡 **`{cid}`**: {cnt} alerts\n"
+        resp += "\n**Breakdown by Classified Root Cause:**\n"
+        for cause, cnt in cause_dist:
+            resp += f"- **{cause.replace('_', ' ').title()}**: {cnt:,}\n"
+
+        top_cid = top_cells[0][0] if top_cells else "CELL_012"
+        return {
+            "response": resp,
+            "follow_ups": [
+                f"Tell me about {top_cid}",
+                "Explain recent radio interference alerts",
+                "Compare radio anomaly detector models",
+            ],
+        }
 
     # ── Intent Handlers ────────────────────────────────────────────────────────
 
@@ -302,6 +474,7 @@ class AICopilot:
                 "- 📊 **Revenue performance** — 'Which region has the best operating margin?'\n"
                 "- 🚨 **Incident analysis** — 'Explain the recent anomalies in LATAM'\n"
                 "- 💚 **Business health** — 'Give me an executive health overview'\n"
+                "- 📡 **Radio Network KPIs** — 'Give me a radio network status overview' or 'Tell me about CELL_027'\n"
                 "- 🔮 **Forecasts** — 'What does the forecast say for next 30 days?'"
             )
 
