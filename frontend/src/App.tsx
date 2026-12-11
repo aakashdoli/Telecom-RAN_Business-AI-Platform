@@ -72,7 +72,7 @@ const TABS: TabSpec[] = [
     title: 'Live 15-Minute ROP Stream & Connectors',
     icon: Radio,
     info: [
-      'Emit simulated 15-min ROP batches, stream commercial 33-cell 4G LTE OSS records, or upload custom operator CSVs directly into POST /ingest/rop.',
+      'Emit simulated 15-min ROP batches, stream real operator data from the public 33-cell 4G LTE dataset, or upload custom operator CSVs directly into POST /ingest/rop.',
       'Auto-detects canonical 7-KPI CSVs, public 4G LTE OSS exports, and lettered ROP tables with SSRF-guarded optional HTTPS webhooks.',
     ],
   },

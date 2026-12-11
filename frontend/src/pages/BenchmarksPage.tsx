@@ -233,11 +233,11 @@ export function BenchmarksPage() {
       {pubLte && (
         <section>
           <SectionHeader
-            title="2. Public Operator Validation · 33 Commercial 4G LTE Cells"
+            title="2. Public Operator Validation · 33 4G LTE Cells"
             info={{
               title: 'Public 4G LTE Real-Data Finding',
               items: [
-                `Evaluated on ${(pubLte.n_train + pubLte.n_test).toLocaleString()} commercial 4G LTE cell rows (${pubLte.n_train.toLocaleString()} train / ${pubLte.n_test.toLocaleString()} test).`,
+                `Evaluated on ${(pubLte.n_train + pubLte.n_test).toLocaleString()} rows of real operator data from a public 33-cell 4G LTE dataset (${pubLte.n_train.toLocaleString()} train / ${pubLte.n_test.toLocaleString()} test).`,
                 'The operator Unusual label occurs in 27.5% of intervals (frequent regime shifts rather than rare ~2% tail faults) and has no fault-type subclasses (per-type recall = N/A).',
                 'Demonstrates why high-prevalence operational labels require supervised classifiers while unsupervised detectors excel at rare ~2% tail faults.',
               ],
@@ -250,9 +250,9 @@ export function BenchmarksPage() {
 
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiCard
-              label="Total Commercial Rows"
+              label="Total Public LTE Rows"
               value={(pubLte.n_train + pubLte.n_test).toLocaleString()}
-              sub="33 Commercial 4G LTE Cells"
+              sub="33 Cells · Public 4G LTE Dataset"
               accent="#0EA5E9"
             />
             <KpiCard

@@ -27,7 +27,7 @@ jobs:
 
       - name: Lint with ruff
         run: |
-          ruff check app/radio tests pages/5_Radio_Network_Monitor.py pages/6_Radio_Alert_Triage.py pages/7_Radio_Live_Ingestion.py pages/8_Radio_Model_Benchmark.py
+          ruff check app/radio app/web_api.py tests
 
       - name: Run pytest suite
         run: |

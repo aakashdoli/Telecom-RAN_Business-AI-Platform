@@ -558,7 +558,7 @@ def emit_live_rop(req: EmitROPRequest, db: Session = Depends(get_db)) -> dict[st
 
 @router.post("/radio/stream-public-lte", dependencies=[Depends(verify_api_key)])
 def stream_public_lte_rop(db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Stream 1 ROP interval (33 commercial 4G LTE cells) into /ingest/rop."""
+    """Stream 1 ROP interval of real operator data from the public 33-cell 4G LTE dataset into /ingest/rop."""
     from app.radio.api import CellKPIRow, ROPIngestRequest, ingest_rop_batch
 
     if not PUBLIC_LTE_CSV.exists():

@@ -161,8 +161,12 @@ with r1_left:
         """,
         unsafe_allow_html=True,
     )
-    if st.button("Open Radio Network Suite", type="primary", use_container_width=True, key="hub_radio"):
-        st.switch_page("pages/5_Radio_Network_Monitor.py")
+    st.link_button(
+        "Open Radio Network Suite (React UI)",
+        "http://127.0.0.1:8000/?tab=telemetry",
+        type="primary",
+        use_container_width=True,
+    )
 
 with r1_right:
     st.markdown(
