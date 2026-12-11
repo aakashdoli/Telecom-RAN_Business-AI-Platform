@@ -38,13 +38,16 @@ business-analytics-dashboard/
 ├── app/
 │   ├── analytics/      # Advanced KPI & Anomaly detection
 │   ├── ai_insights/    # AI Co-Pilot semantic engine
-│   ├── database/       # SQLAlchemy models & session
+│   ├── database/       # SQLAlchemy models (incl. CellKPI & RadioAlert)
+│   ├── radio/          # Radio Network KPI simulator, features, ML detectors, MLflow, FastAPI, explainer
 │   ├── utils/          # Styling system & data generation
 │   └── etl/            # High-performance ETL pipeline
-├── pages/              # Multi-page SaaS routes
+├── pages/              # Multi-page SaaS routes (incl. 5_Radio_Network_Monitor.py)
+├── reports/            # Generated evaluation reports (radio_eval.md)
+├── tests/              # Pytest unit & API test suite
 ├── main.py             # Entry point & Security
 ├── Dockerfile          # Production container
-└── docker-compose.yml  # Full-stack orchestration
+└── docker-compose.yml  # Full-stack orchestration (DB + Streamlit + FastAPI)
 ```
 
 ## 🚥 Quick Start
@@ -64,6 +67,61 @@ streamlit run main.py
 1. **Login**: `admin` / `admin123`.
 2. **AI Co-Pilot**: Navigate to the Co-Pilot page and ask "Which region has the highest revenue?".
 3. **Executive Dashboard**: View global health scores and growth metrics.
+4. **Radio Network Monitor**: Open **📡 Radio Monitor** from the top navigation bar to inspect cell KPIs, alert heatmaps, detector benchmarks, and plain-English triage explanations.
+
+---
+
+## 📡 Radio Network KPI Monitor
+
+Detects and explains 4G/5G Radio Access Network (RAN) cell anomalies across 7 telecom KPIs (`traffic_gb`, `active_users`, `prb_utilization_pct`, `drop_call_rate_pct`, `handover_success_pct`, `avg_sinr_db`, `throughput_mbps`) using leak-free rolling and weekly z-score features.
+Benchmarks four unsupervised detectors (Rolling Z-Score, Isolation Forest, Local Outlier Factor `novelty=True`, and an MLP Autoencoder) with local MLflow experiment tracking, confusion matrices, and a FastAPI real-time scoring service.
+Generates grounded, plain-English operator triage cards with likely root cause (`outage`, `congestion`, `interference`, `handover_failure`) and next checks—running 100% offline via deterministic templates or optionally enhanced with Gemini / AWS Bedrock when credentials are configured.
+
+![Radio Network KPI Monitor Overview](docs/radio_monitor_screenshot.png)
+
+> **Data Transparency Note**: The benchmark metrics below are measured on **simulated 15-minute radio cell KPI data** (`50` cells × `14` days = `67,200` rows, `seed=42`) with physically coupled diurnal/weekly patterns and **injected labelled anomalies (~2.0%)** across all four fault classes. You can pass any real public dataset with the same schema via `python -m app.radio.evaluate --csv path/to/radio_kpis.csv`.
+
+### How to Run
+
+```bash
+# 1. Generate data, run 10d train / 4d test benchmark, log to MLflow, and load SQLite/Postgres
+python -m app.radio.evaluate
+
+# 2. View MLflow experiment runs, parameters, metrics, and confusion matrices
+mlflow ui
+
+# 3. Start the FastAPI scoring & alert service (POST /score, GET /cells/{cell_id}/alerts, GET /health)
+uvicorn app.radio.api:app --reload
+
+# 4. Launch the Streamlit dashboard (navigate to 📡 Radio Monitor)
+streamlit run main.py
+```
+
+### Benchmark Results (`reports/radio_eval.md`)
+
+Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `384` true anomalies; scalers and thresholds fitted on the first `10` days only):
+
+| Model | Precision | Recall | F1 | PR-AUC | ROC-AUC | Fit (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| `lof_novelty` | 0.7996 | 0.9661 | 0.8750 | 0.9727 | 0.9994 | 0.36 |
+| `rolling_zscore` | 0.7134 | 0.9010 | 0.7963 | 0.8273 | 0.9966 | 0.00 |
+| `isolation_forest` | 0.7115 | 0.7708 | 0.7400 | 0.8577 | 0.9969 | 0.88 |
+| `mlp_autoencoder` | 0.4592 | 0.7318 | 0.5643 | 0.6820 | 0.9916 | 1.55 |
+
+#### Recall per Anomaly Type (Test Split)
+
+| Model | outage | congestion | interference | handover_failure |
+|---|---:|---:|---:|---:|
+| `lof_novelty` | 1.0000 | 0.8817 | 0.9792 | 1.0000 |
+| `rolling_zscore` | 1.0000 | 0.6774 | 0.9167 | 1.0000 |
+| `isolation_forest` | 1.0000 | 1.0000 | 0.7708 | 0.2826 |
+| `mlp_autoencoder` | 1.0000 | 0.8817 | 0.0417 | 1.0000 |
+
+#### Alert Explanation Cause-Match Rate
+
+- **Mode**: Offline `template` fallback (no `GEMINI_API_KEY` / AWS Bedrock key required; live LLM enabled automatically when credentials are set)
+- **True-Positive Test Alerts (`lof_novelty`)**: `371 / 371` (**100.0%**)
+- **All Injected Test Anomalies**: `384 / 384` (**100.0%**)
 
 ---
 *Transforming Data into Decision Intelligence.*
