@@ -61,9 +61,9 @@ def render_top_nav(show_links: bool = True):
     """, unsafe_allow_html=True)
     
     if show_links:
-        col0, col1, col2, col3, col4, col5 = st.columns([0.8, 1.1, 1.1, 1.15, 1.0, 1.1])
+        col0, col1, col2, col3, col4 = st.columns([0.75, 1.1, 1.1, 1.15, 1.05])
         with col0:
-            if st.button("Hub", use_container_width=True):
+            if st.button("← Hub", use_container_width=True):
                 st.switch_page("main.py")
         with col1:
             if st.button("Executive", use_container_width=True):
@@ -77,8 +77,5 @@ def render_top_nav(show_links: bool = True):
         with col4:
             if st.button("AI Co-Pilot", use_container_width=True):
                 st.switch_page("pages/4_AI_Co_Pilot.py")
-        with col5:
-            if st.button("Radio Suite", use_container_width=True):
-                st.switch_page("pages/5_Radio_Network_Monitor.py")
 
         st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)

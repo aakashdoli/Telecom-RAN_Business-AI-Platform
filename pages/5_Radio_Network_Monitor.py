@@ -17,7 +17,6 @@ from app.radio.ui_theme import (
 
 st.set_page_config(
     page_title="Cell Telemetry · Radio Network Monitor",
-    page_icon="📡",
     layout="wide",
     initial_sidebar_state="collapsed",
 )

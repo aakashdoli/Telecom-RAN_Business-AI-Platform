@@ -298,13 +298,15 @@ def apply_ericsson_noc_theme() -> None:
 
 
 def render_radio_shell(active_key: str, title: str, subtitle: str, best_model_lbl: str = "LOF_NOVELTY") -> None:
-    """Render top app nav, 4-page Radio Suite sub-nav, and NOC page banner."""
+    """Render clean brand header, single-row Radio Suite navigation, and NOC page banner."""
     apply_ericsson_noc_theme()
-    render_top_nav()
+    render_top_nav(show_links=False)
 
-    st.markdown('<div class="noc-subnav-label">RADIO NETWORK SUITE — SELECT WORKSPACE VIEW</div>', unsafe_allow_html=True)
-    cols = st.columns(len(RADIO_SUBPAGES))
-    for col, (key, label, target_page) in zip(cols, RADIO_SUBPAGES):
+    cols = st.columns([0.75, 1.1, 1.05, 1.15, 1.05])
+    with cols[0]:
+        if st.button("← Hub", key=f"subnav_{active_key}_hub", use_container_width=True):
+            st.switch_page("main.py")
+    for col, (key, label, target_page) in zip(cols[1:], RADIO_SUBPAGES):
         with col:
             btn_type = "primary" if key == active_key else "secondary"
             if st.button(label, key=f"subnav_{active_key}_{key}", type=btn_type, use_container_width=True):
