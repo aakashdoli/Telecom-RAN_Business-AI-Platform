@@ -324,7 +324,7 @@ def render_radio_shell(active_key: str, title: str, subtitle: str, best_model_lb
               <div class="noc-bar"></div>
             </div>
             <div>
-              <div class="noc-kicker">RAN OPERATIONS INTELLIGENCE · 4G / 5G CELL TELEMETRY</div>
+              <div class="noc-kicker">TELECOM RAN &amp; BUSINESS AI PLATFORM · 4G / 5G CELL TELEMETRY</div>
               <div class="noc-title">{escape_html_text(title)}</div>
               <div class="noc-subtitle">{escape_html_text(subtitle)}</div>
             </div>

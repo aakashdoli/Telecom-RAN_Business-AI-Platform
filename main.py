@@ -14,7 +14,7 @@ from app.radio.ui_theme import apply_noc_theme
 from app.utils.navigation import render_top_nav
 
 st.set_page_config(
-    page_title="Decision Intelligence Hub",
+    page_title="Telecom RAN & Business AI Platform",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -133,7 +133,7 @@ st.markdown(
           <div class="noc-bar"></div>
         </div>
         <div>
-          <div class="noc-kicker">DECISION INTELLIGENCE PLATFORM · {now_str}</div>
+          <div class="noc-kicker">TELECOM RAN &amp; BUSINESS AI PLATFORM · {now_str}</div>
           <div class="hub-heading">Select a Workspace</div>
           <div class="hub-sub">Choose a module to open. Each workspace focuses on one domain without clutter.</div>
         </div>

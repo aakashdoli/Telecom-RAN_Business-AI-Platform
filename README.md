@@ -1,6 +1,6 @@
-# 💎 Enterprise SaaS Analytics & AI Co-Pilot
+# Telecom RAN & Business AI Platform
 
-A state-of-the-art, end-to-end business intelligence platform designed for the modern enterprise. This suite transforms raw operational data into executive-level insights using advanced ETL, SQL warehousing, and a semantic AI Co-Pilot.
+An end-to-end decision intelligence platform unifying **4G/5G Radio Access Network (RAN) KPI anomaly detection** with **enterprise business analytics**, SQL warehousing, MLflow experiment tracking, FastAPI real-time scoring, and a unified natural-language AI Co-Pilot.
 
 ## 🚀 Killer Features
 
@@ -34,7 +34,7 @@ graph TD
 ## 📂 Project Structure
 
 ```text
-business-analytics-dashboard/
+telecom-ran-ai-platform/
 ├── app/
 │   ├── analytics/      # Advanced KPI & Anomaly detection
 │   ├── ai_insights/    # AI Co-Pilot semantic engine

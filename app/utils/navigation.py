@@ -52,7 +52,7 @@ def render_top_nav(show_links: bool = True):
     # Clean Top Brand Bar (no emoji clutter)
     st.markdown("""
         <div class="top-nav">
-            <div class="nav-brand">Enterprise<span>Intelligence</span></div>
+            <div class="nav-brand">Telecom RAN<span>&amp; Business AI</span></div>
             <div class="sys-status">
                 <span class="status-dot"></span> 
                 System Online

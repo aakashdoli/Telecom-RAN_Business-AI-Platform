@@ -202,8 +202,8 @@ async def _lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Radio Network KPI Anomaly API",
-    description="Real-time anomaly scoring and explainable alert retrieval for 4G/5G RAN cell KPIs.",
+    title="Telecom RAN & Business AI — Radio KPI Anomaly API",
+    description="Real-time anomaly scoring, 15-min ROP ingestion, and explainable alert retrieval for 4G/5G RAN cell KPIs.",
     version="1.0.0",
     lifespan=_lifespan,
 )
