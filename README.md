@@ -95,7 +95,31 @@ uvicorn app.radio.api:app --reload
 
 # 4. Launch the Streamlit dashboard (navigate to 📡 Radio Monitor)
 streamlit run main.py
+
+# 5. Stream live 15-min ROP batches into FastAPI /ingest/rop (pluggable source adapters)
+python -m app.radio.feeder --mode simulated --interval 5 --batches 5
+python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox        # ENM file-drop pattern
+python -m app.radio.feeder --mode replay --csv path/to/your_ran_kpis.csv # Replay your own CSV
 ```
+
+### Live 15-Min ROP Stream Architecture (Plug-and-Play Connector)
+
+```text
+Cell Tower Counters (15-min ROP)
+   ├── SimulatedROPSource      (built-in live telecom stream)
+   ├── CSVDropFolderROPSource  (watches inbox folder like Ericsson ENM PM exports)
+   ├── CSVReplayROPSource      (replays any real CSV one 15-min ROP at a time)
+   └── Custom ENM / Kafka ROPSource (implement 1 method: next_batch())
+         │
+         ▼  HTTP POST /ingest/rop
+   FastAPI Scoring Engine (app/radio/api.py)
+         ├── Real-time ML scoring + top contributing KPIs
+         ├── Grounded plain-English diagnosis & next check
+         ├── Persists to SQLite / PostgreSQL (cell_kpis + radio_alerts)
+         └── Optional Webhook dispatch (Slack / Teams / ServiceNow via ALERT_WEBHOOK_URL)
+```
+
+You can also upload your own CSV or emit live ROP fault scenarios directly from the **⚡ Live ROP Ingestion** tab inside **📡 Radio Monitor**.
 
 ### Benchmark Results (`reports/radio_eval.md`)
 

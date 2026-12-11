@@ -8,11 +8,14 @@ Endpoints:
 
 from __future__ import annotations
 
+import os
+import time
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+import httpx
 import joblib
 import pandas as pd
 from fastapi import Depends, FastAPI, Query
@@ -26,6 +29,7 @@ from app.database.session import get_db, init_db
 from app.radio.detectors import IsolationForestDetector
 from app.radio.explain import build_fact_summary, explain_alert
 from app.radio.features import RadioFeaturePipeline, time_split
+from app.radio.loader import RadioETLPipeline
 from app.radio.simulate import generate_radio_kpis
 
 DEFAULT_MODEL_PATH = Path("models/radio_detector.pkl")
@@ -104,6 +108,35 @@ class CellAlertsResponse(BaseModel):
     alerts: list[AlertOut]
 
 
+class ROPIngestRequest(BaseModel):
+    """15-minute Result Output Period (ROP) batch sent by an ENM/RAN feeder."""
+
+    rop_id: Optional[str] = Field(default=None, examples=["ROP-20260316-1900"])
+    source: str = Field(default="ran_feeder", examples=["ericsson_enm", "csv_drop", "simulated_rop"])
+    rows: list[CellKPIRow] = Field(..., min_length=1)
+    persist: bool = Field(default=True, description="Persist KPIs and detected alerts into SQL DB.")
+    use_llm: bool = Field(default=False, description="Optionally use Gemini/Bedrock if credentials exist.")
+    webhook_url: Optional[str] = Field(
+        default=None,
+        description="Optional Slack/Teams/ServiceNow webhook URL for real-time alert dispatch.",
+    )
+
+
+class ROPIngestResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    rop_id: str
+    source: str
+    model_name: str
+    received_rows: int
+    persisted_kpis: int
+    anomalies_detected: int
+    persisted_alerts: int
+    webhook_dispatched: bool
+    latency_ms: float
+    results: list[ScoredRowOut]
+
+
 class RadioModelBundle:
     """Lazy loader for the trained feature pipeline and anomaly detector."""
 
@@ -180,33 +213,38 @@ def health(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
-@app.post("/score", response_model=ScoreResponse)
-def score_kpis(payload: ScoreRequest) -> ScoreResponse:
-    """Score a batch of cell KPI observations and return top contributing KPIs."""
+def _score_rows_internal(
+    rows: list[CellKPIRow],
+    use_llm: bool = False,
+) -> tuple[str, float, list[ScoredRowOut]]:
+    """Shared scoring + explanation helper used by /score and /ingest/rop."""
     bundle = model_registry.get_bundle()
     pipeline: RadioFeaturePipeline = bundle["pipeline"]
     detector = bundle["detector"]
     model_name = str(bundle.get("model_name", getattr(detector, "name", "unknown")))
 
-    df = pd.DataFrame([row.model_dump() for row in payload.rows])
+    df = pd.DataFrame([row.model_dump() for row in rows])
     X = pipeline.transform(df, history_df=None)
     scores = detector.score_samples(X)
     preds = detector.predict(X)
     threshold = float(getattr(detector, "threshold_", 0.0))
 
     results: list[ScoredRowOut] = []
-    for idx, row_obj in enumerate(payload.rows):
+    for idx, row_obj in enumerate(rows):
         row_dict = row_obj.model_dump()
         score_val = float(scores[idx])
         is_anom = bool(int(preds[idx]) == 1)
-        contribs = [KPIContributionOut(**c.to_dict()) for c in pipeline.top_contributing_kpis(row_dict, top_k=3)]
+        contribs = [
+            KPIContributionOut(**c.to_dict())
+            for c in pipeline.top_contributing_kpis(row_dict, top_k=3)
+        ]
 
         likely_cause = None
         explanation = None
         next_check = None
         if is_anom:
             facts = build_fact_summary(row_dict, pipeline=pipeline, anomaly_score=score_val)
-            exp = explain_alert(facts, use_llm=payload.use_llm)
+            exp = explain_alert(facts, use_llm=use_llm)
             likely_cause = exp.likely_cause
             explanation = exp.explanation
             next_check = exp.next_check
@@ -224,13 +262,127 @@ def score_kpis(payload: ScoreRequest) -> ScoreResponse:
                 next_check=next_check,
             )
         )
+    return model_name, threshold, results
 
+
+def _dispatch_webhook(url: str, rop_id: str, source: str, alerts: list[dict[str, Any]]) -> bool:
+    """Best-effort webhook push to Slack/Teams/ServiceNow without blocking ingestion."""
+    if not url or not alerts:
+        return False
+    payload = {
+        "event": "ran_kpi_anomalies_detected",
+        "rop_id": rop_id,
+        "source": source,
+        "alert_count": len(alerts),
+        "alerts": alerts[:20],
+    }
+    try:
+        resp = httpx.post(url, json=payload, timeout=5.0)
+        resp.raise_for_status()
+        return True
+    except Exception as exc:
+        logger.warning(f"Alert webhook dispatch failed ({url}): {exc}")
+        return False
+
+
+@app.post("/score", response_model=ScoreResponse)
+def score_kpis(payload: ScoreRequest) -> ScoreResponse:
+    """Score a batch of cell KPI observations and return top contributing KPIs."""
+    model_name, _, results = _score_rows_internal(payload.rows, use_llm=payload.use_llm)
     return ScoreResponse(
         model_name=model_name,
         count=len(results),
         anomalies_detected=sum(1 for r in results if r.is_anomaly),
         results=results,
     )
+
+
+@app.post("/ingest/rop", response_model=ROPIngestResponse)
+def ingest_rop_batch(
+    payload: ROPIngestRequest,
+    db: Session = Depends(get_db),
+) -> ROPIngestResponse:
+    """Ingest a 15-min RAN ROP batch: score, persist KPIs + alerts, and dispatch webhooks."""
+    t0 = time.perf_counter()
+    init_db()
+    rop_id = payload.rop_id or f"ROP-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
+
+    model_name, threshold, results = _score_rows_internal(payload.rows, use_llm=payload.use_llm)
+
+    persisted_kpis = 0
+    persisted_alerts = 0
+    alert_records: list[dict[str, Any]] = []
+
+    for row_obj, res in zip(payload.rows, results):
+        if res.is_anomaly:
+            severity = "Critical" if (threshold > 0 and res.anomaly_score >= threshold * 1.35) else "High"
+            alert_records.append(
+                {
+                    "timestamp": row_obj.timestamp,
+                    "cell_id": row_obj.cell_id,
+                    "model_name": model_name,
+                    "anomaly_score": res.anomaly_score,
+                    "severity": severity,
+                    "likely_cause": res.likely_cause or "unknown",
+                    "actual_anomaly_type": "live_stream",
+                    "top_kpis": [k.model_dump() for k in res.top_contributing_kpis],
+                    "explanation": res.explanation or "Anomaly detected on live ROP stream.",
+                    "next_check": res.next_check or "",
+                    "explanation_source": f"{payload.source}:template",
+                }
+            )
+
+    if payload.persist:
+        loader = RadioETLPipeline(db=db)
+        kpi_df = pd.DataFrame([row.model_dump() for row in payload.rows])
+        kpi_df["is_anomaly"] = [1 if r.is_anomaly else 0 for r in results]
+        kpi_df["anomaly_type"] = [r.likely_cause if r.is_anomaly else "normal" for r in results]
+        persisted_kpis = loader.load_dataframe(kpi_df, replace=False)
+        if alert_records:
+            persisted_alerts = loader.save_alerts(alert_records, replace=False)
+
+    webhook_target = payload.webhook_url or os.getenv("ALERT_WEBHOOK_URL", "").strip()
+    webhook_ok = _dispatch_webhook(webhook_target, rop_id, payload.source, alert_records)
+
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return ROPIngestResponse(
+        rop_id=rop_id,
+        source=payload.source,
+        model_name=model_name,
+        received_rows=len(payload.rows),
+        persisted_kpis=persisted_kpis,
+        anomalies_detected=len(alert_records),
+        persisted_alerts=persisted_alerts,
+        webhook_dispatched=webhook_ok,
+        latency_ms=latency_ms,
+        results=results,
+    )
+
+
+@app.get("/alerts/recent", response_model=list[AlertOut])
+def get_recent_alerts(
+    limit: int = Query(default=25, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> list[AlertOut]:
+    """Return the most recent detected alerts across all radio cells."""
+    init_db()
+    rows = db.query(RadioAlert).order_by(RadioAlert.timestamp.desc(), RadioAlert.id.desc()).limit(limit).all()
+    return [
+        AlertOut(
+            id=r.id,
+            timestamp=r.timestamp.isoformat(),
+            cell_id=r.cell_id,
+            model_name=r.model_name,
+            anomaly_score=r.anomaly_score,
+            severity=r.severity,
+            likely_cause=r.likely_cause,
+            top_kpis=r.top_kpis or [],
+            explanation=r.explanation,
+            next_check=r.next_check or "",
+            explanation_source=r.explanation_source,
+        )
+        for r in rows
+    ]
 
 
 @app.get("/cells/{cell_id}/alerts", response_model=CellAlertsResponse)

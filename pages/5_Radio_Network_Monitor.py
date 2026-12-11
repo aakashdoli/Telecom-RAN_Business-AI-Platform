@@ -1,6 +1,9 @@
+import io
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -9,7 +12,8 @@ import streamlit as st
 from app.database.models import CellKPI, RadioAlert
 from app.database.session import SessionLocal, init_db
 from app.radio.evaluate import DEFAULT_REPORT_JSON, run_evaluation
-from app.radio.simulate import ANOMALY_TYPES, KPI_COLUMNS
+from app.radio.feeder import SimulatedROPSource
+from app.radio.simulate import ANOMALY_TYPES, KPI_COLUMNS, REQUIRED_COLUMNS
 from app.utils.navigation import render_top_nav
 from app.utils.styles import apply_custom_styles
 
@@ -214,10 +218,11 @@ with c4:
 st.markdown("<br>", unsafe_allow_html=True)
 
 # ── Tabs ───────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3 = st.tabs(
+tab1, tab2, tab3, tab4 = st.tabs(
     [
         "📈 Cell KPIs & Alert Heatmap",
         "🚨 Alert Explanations",
+        "⚡ Live ROP Ingestion",
         "🏆 Detector Benchmark",
     ]
 )
@@ -444,6 +449,236 @@ with tab2:
             )
 
 with tab3:
+    st.markdown(
+        '<div class="section-header">⚡ LIVE 15-MIN ROP STREAM INGESTION (PLUG-AND-PLAY PROTOTYPE)</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <div class="glass-panel">
+          <div style="font-size:0.84rem;color:#E2E8F0;line-height:1.6;">
+            <strong>Real-World Connection Flow:</strong>
+            <code>Your Data / ENM 15-min ROP</code> ──► <code>POST /ingest/rop</code> ──►
+            <code>ML Anomaly Detector</code> ──► <code>SQLite / PostgreSQL + Alert Cards + Webhook</code>
+          </div>
+          <div style="font-size:0.78rem;color:#94A3B8;margin-top:0.35rem;">
+            Send your own tower CSV data below or trigger a live 15-minute ROP batch right now—the exact same API
+            endpoint accepts automated Ericsson ENM / Kafka / folder-drop streams with zero code changes.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    api_endpoint = st.text_input(
+        "Target Ingestion API Endpoint",
+        value="http://127.0.0.1:8000/ingest/rop",
+        help="Calls the running FastAPI service; automatically falls back to in-process FastAPI if offline.",
+    )
+
+    def _post_rop_payload(payload: dict) -> tuple[dict, str]:
+        try:
+            resp = httpx.post(api_endpoint, json=payload, timeout=15.0)
+            resp.raise_for_status()
+            return resp.json(), f"Live HTTP ({api_endpoint})"
+        except Exception:
+            from fastapi.testclient import TestClient
+
+            from app.radio.api import app as radio_fastapi_app
+
+            resp = TestClient(radio_fastapi_app).post("/ingest/rop", json=payload)
+            resp.raise_for_status()
+            return resp.json(), "In-process FastAPI fallback"
+
+    col_sim, col_csv = st.columns(2)
+
+    with col_sim:
+        st.markdown("#### 1. Trigger a Live 15-Min ROP Batch")
+        sim_cell = st.selectbox("Target Radio Cell", cells, index=min(11, len(cells) - 1), key="rop_cell")
+        sim_scenario = st.selectbox(
+            "Injected Tower Condition",
+            ["normal", "interference", "congestion", "outage", "handover_failure"],
+            format_func=lambda s: {
+                "normal": "Normal Operation (Healthy)",
+                "interference": "Radio Interference (SINR drop + Drop Call spike)",
+                "congestion": "Traffic Congestion (PRB > 96% + Throughput drop)",
+                "outage": "Cell Outage (Traffic near zero)",
+                "handover_failure": "Handover Failure (Mobility drop)",
+            }[s],
+            key="rop_scenario",
+        )
+        batch_scope = st.radio(
+            "Batch Size",
+            ["All 50 Cells (Full Network ROP)", "Selected Cell Only (1 Row)"],
+            horizontal=True,
+            key="rop_scope",
+        )
+        webhook_input = st.text_input(
+            "Optional Alert Webhook URL (Slack / Teams / ServiceNow)",
+            value="",
+            placeholder="https://hooks.slack.com/services/...",
+            key="rop_webhook",
+        )
+
+        if st.button("📡 Emit 15-Min ROP Batch Now", use_container_width=True):
+            if "rop_clock" not in st.session_state:
+                last_ts = alerts_df["timestamp"].max() if len(alerts_df) else datetime(2026, 3, 16, 0, 0)
+                st.session_state["rop_clock"] = pd.to_datetime(last_ts).to_pydatetime() + timedelta(minutes=15)
+
+            feeder_src = SimulatedROPSource(
+                n_cells=len(cells),
+                start_timestamp=st.session_state["rop_clock"],
+                fault_probability=0.0,
+                seed=int(st.session_state["rop_clock"].timestamp()) % 10000,
+            )
+            overrides = {} if sim_scenario == "normal" else {sim_cell: sim_scenario}
+            subset = None if "50" in batch_scope else [sim_cell]
+            rows = feeder_src.next_batch(fault_overrides=overrides, cell_subset=subset)
+            st.session_state["rop_clock"] = feeder_src.current_ts
+
+            payload = {
+                "source": "live_dashboard_rop",
+                "rows": rows,
+                "persist": True,
+                "use_llm": False,
+                "webhook_url": webhook_input.strip() or None,
+            }
+            with st.spinner("Sending 15-min ROP batch to FastAPI /ingest/rop..."):
+                result, transport = _post_rop_payload(payload)
+                st.session_state["last_rop_result"] = (result, transport)
+                st.cache_data.clear()
+
+    with col_csv:
+        st.markdown("#### 2. Stream Your Own Tower CSV Data")
+        sample_df = pd.DataFrame(
+            [
+                {
+                    "timestamp": "2026-03-16T19:00:00",
+                    "cell_id": "CELL_012",
+                    "traffic_gb": 3.40,
+                    "active_users": 102.0,
+                    "prb_utilization_pct": 51.5,
+                    "drop_call_rate_pct": 0.65,
+                    "handover_success_pct": 98.9,
+                    "avg_sinr_db": 15.1,
+                    "throughput_mbps": 44.0,
+                },
+                {
+                    "timestamp": "2026-03-16T19:15:00",
+                    "cell_id": "CELL_012",
+                    "traffic_gb": 2.95,
+                    "active_users": 104.0,
+                    "prb_utilization_pct": 53.0,
+                    "drop_call_rate_pct": 5.20,
+                    "handover_success_pct": 98.0,
+                    "avg_sinr_db": 4.9,
+                    "throughput_mbps": 22.5,
+                },
+            ]
+        )
+        st.download_button(
+            "⬇️ Download Sample ROP CSV Template",
+            data=sample_df.to_csv(index=False).encode("utf-8"),
+            file_name="sample_rop_batch.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
+        uploaded_csv = st.file_uploader(
+            "Upload your CSV (must include timestamp, cell_id, and the 7 RAN KPIs)",
+            type=["csv"],
+            key="rop_csv_upload",
+        )
+        if uploaded_csv is not None:
+            up_df = pd.read_csv(io.BytesIO(uploaded_csv.getvalue()))
+            missing_cols = [c for c in REQUIRED_COLUMNS if c not in up_df.columns]
+            if missing_cols:
+                st.error(f"Uploaded CSV is missing required columns: {missing_cols}")
+            else:
+                st.success(f"Validated {len(up_df):,} rows across {up_df['cell_id'].nunique()} cell(s).")
+                st.dataframe(up_df.head(5), use_container_width=True, hide_index=True)
+                if st.button("🚀 Ingest & Score Uploaded CSV via /ingest/rop", use_container_width=True):
+                    up_df["timestamp"] = pd.to_datetime(up_df["timestamp"])
+                    csv_rows = [
+                        {
+                            "timestamp": r["timestamp"].isoformat(),
+                            "cell_id": str(r["cell_id"]),
+                            **{k: float(r[k]) for k in KPI_COLUMNS},
+                        }
+                        for _, r in up_df.iterrows()
+                    ]
+                    payload = {
+                        "source": f"user_csv:{uploaded_csv.name}",
+                        "rows": csv_rows,
+                        "persist": True,
+                        "use_llm": False,
+                    }
+                    with st.spinner("Ingesting and scoring your CSV via /ingest/rop..."):
+                        result, transport = _post_rop_payload(payload)
+                        st.session_state["last_rop_result"] = (result, transport)
+                        st.cache_data.clear()
+
+    if "last_rop_result" in st.session_state:
+        res, transport = st.session_state["last_rop_result"]
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="section-header">✅ LATEST INGESTION RESULT — {res["rop_id"]} ({transport})</div>',
+            unsafe_allow_html=True,
+        )
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Rows Ingested", res["received_rows"])
+        m2.metric("Alerts Triggered", res["anomalies_detected"])
+        m3.metric("End-to-End Latency", f"{res['latency_ms']:.1f} ms")
+        m4.metric("Detector Model", res["model_name"])
+
+        flagged = [r for r in res["results"] if r["is_anomaly"]]
+        if flagged:
+            for item in flagged[:10]:
+                col = CAUSE_COLORS.get(item["likely_cause"], "#EF4444")
+                st.markdown(
+                    f"""
+                    <div class="incident-critical">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                          <strong style="color:#F8FAFC;">{item['cell_id']}</strong>
+                          <span style="margin-left:0.5rem;padding:2px 8px;border-radius:999px;font-size:0.7rem;
+                                       font-weight:700;background:{col}22;color:{col};border:1px solid {col}66;">
+                            {str(item['likely_cause']).replace('_', ' ').upper()}
+                          </span>
+                          <span style="margin-left:0.5rem;font-size:0.75rem;color:#94A3B8;">
+                            Score {item['anomaly_score']:.3f} (threshold {item['threshold']:.3f})
+                          </span>
+                        </div>
+                        <div class="incident-time">🕐 {item['timestamp']}</div>
+                      </div>
+                      <div class="incident-text" style="margin-top:0.45rem;color:#F1F5F9;">{item['explanation']}</div>
+                      <div style="margin-top:0.35rem;font-size:0.76rem;color:#94A3B8;">
+                        <strong>Next check:</strong> {item['next_check']}
+                      </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+        else:
+            st.success("All cells in this ROP batch scored NORMAL — zero anomalies detected.")
+
+    st.markdown(
+        """
+        <div class="glass-panel" style="margin-top:1rem;">
+          <div style="font-size:0.76rem;color:#818CF8;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:0.45rem;">
+            Automated Background Feeder CLI (Ericsson ENM Integration Pattern)
+          </div>
+          <div style="font-size:0.8rem;color:#CBD5E1;line-height:1.75;">
+            • <strong>Continuous simulated ROP stream:</strong> <code>python -m app.radio.feeder --mode simulated --interval 5 --batches 10</code><br>
+            • <strong>Watch a CSV drop folder (ENM export style):</strong> <code>python -m app.radio.feeder --mode watch --watch-dir data/rop_inbox</code><br>
+            • <strong>Replay your own CSV one 15-min ROP at a time:</strong> <code>python -m app.radio.feeder --mode replay --csv path/to/my_data.csv</code>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+with tab4:
     st.markdown('<div class="section-header">🏆 UNSUPERVISED DETECTOR BENCHMARK (4-DAY TEST SPLIT)</div>', unsafe_allow_html=True)
 
     st.info(
