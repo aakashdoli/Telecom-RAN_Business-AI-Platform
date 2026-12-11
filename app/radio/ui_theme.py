@@ -48,10 +48,10 @@ PUBLIC_LTE_CSV = Path("data/public_lte_4g_cells.csv")
 PUBLIC_LTE_REPORT_JSON = Path("reports/radio_eval_public_lte.json")
 
 RADIO_SUBPAGES = [
-    ("telemetry", "📡 1. Cell Telemetry", "pages/5_Radio_Network_Monitor.py"),
-    ("triage", "🚨 2. Alert Triage", "pages/6_Radio_Alert_Triage.py"),
-    ("stream", "⚡ 3. Live ROP Stream", "pages/7_Radio_Live_Ingestion.py"),
-    ("benchmark", "🏆 4. ML & Security", "pages/8_Radio_Model_Benchmark.py"),
+    ("telemetry", "01 · Cell Telemetry", "pages/5_Radio_Network_Monitor.py"),
+    ("triage", "02 · Alert Triage", "pages/6_Radio_Alert_Triage.py"),
+    ("stream", "03 · Live ROP Stream", "pages/7_Radio_Live_Ingestion.py"),
+    ("benchmark", "04 · ML & Security", "pages/8_Radio_Model_Benchmark.py"),
 ]
 
 
@@ -329,7 +329,7 @@ def render_radio_shell(active_key: str, title: str, subtitle: str, best_model_lb
           </div>
           <div class="noc-pills">
             <span class="noc-pill noc-pill-live">● ENGINE ONLINE · {escape_html_text(best_model_lbl.upper())}</span>
-            <span class="noc-pill noc-pill-sec">🔒 SSRF &amp; XSS GUARD · {escape_html_text(auth_state)}</span>
+            <span class="noc-pill noc-pill-sec">SECURED · {escape_html_text(auth_state)}</span>
           </div>
         </div>
         """,
