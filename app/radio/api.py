@@ -18,9 +18,9 @@ from typing import Any, Optional
 import httpx
 import joblib
 import pandas as pd
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from loguru import logger
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,13 @@ from app.radio.detectors import IsolationForestDetector
 from app.radio.explain import build_fact_summary, explain_alert
 from app.radio.features import RadioFeaturePipeline, time_split
 from app.radio.loader import RadioETLPipeline
+from app.radio.security import (
+    MAX_BATCH_ROWS,
+    add_security_headers,
+    sanitize_cell_id,
+    validate_webhook_url,
+    verify_api_key,
+)
 from app.radio.simulate import generate_radio_kpis
 
 DEFAULT_MODEL_PATH = Path("models/radio_detector.pkl")
@@ -37,7 +44,7 @@ DEFAULT_MODEL_PATH = Path("models/radio_detector.pkl")
 
 class CellKPIRow(BaseModel):
     timestamp: datetime
-    cell_id: str = Field(..., min_length=1, examples=["CELL_012"])
+    cell_id: str = Field(..., min_length=1, max_length=64, examples=["CELL_012"])
     traffic_gb: float = Field(..., ge=0.0)
     active_users: float = Field(..., ge=0.0)
     prb_utilization_pct: float = Field(..., ge=0.0, le=100.0)
@@ -46,9 +53,14 @@ class CellKPIRow(BaseModel):
     avg_sinr_db: float = Field(..., ge=-30.0, le=50.0)
     throughput_mbps: float = Field(..., ge=0.0)
 
+    @field_validator("cell_id")
+    @classmethod
+    def _validate_cell_id(cls, value: str) -> str:
+        return sanitize_cell_id(value)
+
 
 class ScoreRequest(BaseModel):
-    rows: list[CellKPIRow] = Field(..., min_length=1)
+    rows: list[CellKPIRow] = Field(..., min_length=1, max_length=MAX_BATCH_ROWS)
     use_llm: bool = Field(
         default=False,
         description="If true and GEMINI_API_KEY or AWS Bedrock creds are set, enrich alerts with LLM text.",
@@ -111,14 +123,17 @@ class CellAlertsResponse(BaseModel):
 class ROPIngestRequest(BaseModel):
     """15-minute Result Output Period (ROP) batch sent by an ENM/RAN feeder."""
 
-    rop_id: Optional[str] = Field(default=None, examples=["ROP-20260316-1900"])
-    source: str = Field(default="ran_feeder", examples=["ericsson_enm", "csv_drop", "simulated_rop"])
-    rows: list[CellKPIRow] = Field(..., min_length=1)
+    rop_id: Optional[str] = Field(default=None, max_length=64, examples=["ROP-20260316-1900"])
+    source: str = Field(
+        default="ran_feeder", max_length=64, examples=["ericsson_enm", "csv_drop", "simulated_rop"]
+    )
+    rows: list[CellKPIRow] = Field(..., min_length=1, max_length=MAX_BATCH_ROWS)
     persist: bool = Field(default=True, description="Persist KPIs and detected alerts into SQL DB.")
     use_llm: bool = Field(default=False, description="Optionally use Gemini/Bedrock if credentials exist.")
     webhook_url: Optional[str] = Field(
         default=None,
-        description="Optional Slack/Teams/ServiceNow webhook URL for real-time alert dispatch.",
+        max_length=512,
+        description="Optional HTTPS webhook URL (Slack/Teams/ServiceNow); private/metadata IPs blocked.",
     )
 
 
@@ -192,6 +207,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=_lifespan,
 )
+app.middleware("http")(add_security_headers)
 
 
 @app.get("/health")
@@ -265,10 +281,17 @@ def _score_rows_internal(
     return model_name, threshold, results
 
 
-def _dispatch_webhook(url: str, rop_id: str, source: str, alerts: list[dict[str, Any]]) -> bool:
-    """Best-effort webhook push to Slack/Teams/ServiceNow without blocking ingestion."""
+def _dispatch_webhook(
+    url: str,
+    rop_id: str,
+    source: str,
+    alerts: list[dict[str, Any]],
+    resolve_dns: bool = True,
+) -> bool:
+    """Validate URL against SSRF and push alert payload to Slack/Teams/ServiceNow."""
     if not url or not alerts:
         return False
+    safe_url = validate_webhook_url(url, resolve_dns=resolve_dns)
     payload = {
         "event": "ran_kpi_anomalies_detected",
         "rop_id": rop_id,
@@ -277,15 +300,15 @@ def _dispatch_webhook(url: str, rop_id: str, source: str, alerts: list[dict[str,
         "alerts": alerts[:20],
     }
     try:
-        resp = httpx.post(url, json=payload, timeout=5.0)
+        resp = httpx.post(safe_url, json=payload, timeout=5.0)
         resp.raise_for_status()
         return True
     except Exception as exc:
-        logger.warning(f"Alert webhook dispatch failed ({url}): {exc}")
+        logger.warning(f"Alert webhook dispatch failed: {exc}")
         return False
 
 
-@app.post("/score", response_model=ScoreResponse)
+@app.post("/score", response_model=ScoreResponse, dependencies=[Depends(verify_api_key)])
 def score_kpis(payload: ScoreRequest) -> ScoreResponse:
     """Score a batch of cell KPI observations and return top contributing KPIs."""
     model_name, _, results = _score_rows_internal(payload.rows, use_llm=payload.use_llm)
@@ -297,7 +320,7 @@ def score_kpis(payload: ScoreRequest) -> ScoreResponse:
     )
 
 
-@app.post("/ingest/rop", response_model=ROPIngestResponse)
+@app.post("/ingest/rop", response_model=ROPIngestResponse, dependencies=[Depends(verify_api_key)])
 def ingest_rop_batch(
     payload: ROPIngestRequest,
     db: Session = Depends(get_db),
@@ -306,6 +329,16 @@ def ingest_rop_batch(
     t0 = time.perf_counter()
     init_db()
     rop_id = payload.rop_id or f"ROP-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
+
+    webhook_target = payload.webhook_url or os.getenv("ALERT_WEBHOOK_URL", "").strip()
+    if webhook_target:
+        try:
+            validate_webhook_url(webhook_target, resolve_dns=False)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Blocked webhook_url: {exc}",
+            ) from exc
 
     model_name, threshold, results = _score_rows_internal(payload.rows, use_llm=payload.use_llm)
 
@@ -341,8 +374,15 @@ def ingest_rop_batch(
         if alert_records:
             persisted_alerts = loader.save_alerts(alert_records, replace=False)
 
-    webhook_target = payload.webhook_url or os.getenv("ALERT_WEBHOOK_URL", "").strip()
-    webhook_ok = _dispatch_webhook(webhook_target, rop_id, payload.source, alert_records)
+    webhook_ok = False
+    if webhook_target and alert_records:
+        try:
+            webhook_ok = _dispatch_webhook(webhook_target, rop_id, payload.source, alert_records)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Blocked webhook_url: {exc}",
+            ) from exc
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return ROPIngestResponse(
@@ -359,7 +399,7 @@ def ingest_rop_batch(
     )
 
 
-@app.get("/alerts/recent", response_model=list[AlertOut])
+@app.get("/alerts/recent", response_model=list[AlertOut], dependencies=[Depends(verify_api_key)])
 def get_recent_alerts(
     limit: int = Query(default=25, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -385,17 +425,21 @@ def get_recent_alerts(
     ]
 
 
-@app.get("/cells/{cell_id}/alerts", response_model=CellAlertsResponse)
+@app.get("/cells/{cell_id}/alerts", response_model=CellAlertsResponse, dependencies=[Depends(verify_api_key)])
 def get_cell_alerts(
     cell_id: str,
     limit: int = Query(default=20, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> CellAlertsResponse:
     """Return recent detected anomalies for a specific radio cell."""
+    try:
+        clean_cell_id = sanitize_cell_id(cell_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     init_db()
     rows = (
         db.query(RadioAlert)
-        .filter(RadioAlert.cell_id == cell_id)
+        .filter(RadioAlert.cell_id == clean_cell_id)
         .order_by(RadioAlert.timestamp.desc())
         .limit(limit)
         .all()
@@ -416,4 +460,4 @@ def get_cell_alerts(
         )
         for r in rows
     ]
-    return CellAlertsResponse(cell_id=cell_id, count=len(alerts), alerts=alerts)
+    return CellAlertsResponse(cell_id=clean_cell_id, count=len(alerts), alerts=alerts)

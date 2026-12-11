@@ -63,7 +63,11 @@ def test_simulated_rop_and_ingest_endpoint_end_to_end(tmp_path: Path):
             webhook_url="https://hooks.example.test/ran",
             client=client,
         )
-        with patch("app.radio.api.httpx.post", return_value=mock_hook) as post_spy:
+        fake_dns = [(2, 1, 6, "", ("93.184.216.34", 443))]
+        with (
+            patch("app.radio.security.socket.getaddrinfo", return_value=fake_dns),
+            patch("app.radio.api.httpx.post", return_value=mock_hook) as post_spy,
+        ):
             res = feeder.send_batch(batch, rop_id="ROP-TEST-001")
 
         assert res["rop_id"] == "ROP-TEST-001"

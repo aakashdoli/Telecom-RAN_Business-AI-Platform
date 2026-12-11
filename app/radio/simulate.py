@@ -325,32 +325,10 @@ def generate_radio_kpis(
 
 
 def load_radio_csv(csv_path: str | Path) -> pd.DataFrame:
-    """Load and validate an external/public radio KPI CSV with the standard schema."""
-    path = Path(csv_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Radio KPI CSV not found: {path}")
+    """Load and validate a canonical or public telecom KPI CSV (LTE 33-cell, Ericsson EON)."""
+    from app.radio.public_datasets import load_public_or_canonical_csv
 
-    df = pd.read_csv(path)
-    missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
-    if missing:
-        raise ValueError(f"CSV is missing required radio KPI columns: {missing}")
-
-    df["timestamp"] = pd.to_datetime(df["timestamp"])
-    df["cell_id"] = df["cell_id"].astype(str)
-    for col in KPI_COLUMNS:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    if "is_anomaly" not in df.columns:
-        df["is_anomaly"] = 0
-    else:
-        df["is_anomaly"] = df["is_anomaly"].fillna(0).astype(int)
-
-    if "anomaly_type" not in df.columns:
-        df["anomaly_type"] = "normal"
-    else:
-        df["anomaly_type"] = df["anomaly_type"].fillna("normal").astype(str)
-
-    df = df.sort_values(["cell_id", "timestamp"]).reset_index(drop=True)
+    df, _ = load_public_or_canonical_csv(csv_path)
     return df
 
 

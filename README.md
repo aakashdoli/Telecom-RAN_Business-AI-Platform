@@ -147,5 +147,20 @@ Evaluated strictly on the chronological **4-day test split** (`19,200` rows, `38
 - **True-Positive Test Alerts (`lof_novelty`)**: `371 / 371` (**100.0%**)
 - **All Injected Test Anomalies**: `384 / 384` (**100.0%**)
 
+### Public Operator Dataset Support & Real-Data Validation
+
+`app/radio/public_datasets.py` automatically detects and maps:
+- **Public 33-Cell 4G LTE OSS Dataset** (`Time;CellName;PRBUsageUL;PRBUsageDL;meanThr_DL;...;Unusual`, 36,904 real commercial cell rows)
+- **Ericsson Outlier Nexus (`EON1-Cell-U`)** 15-minute ROP KPI tables (`Timestamp`, `A..J` + anomaly labels)
+- **Canonical 7-KPI CSVs**
+
+> **Honest Real-Data Note**: When evaluated on the public 33-cell 4G LTE OSS dataset (`25,308` train / `11,596` test rows), the operator's `Unusual` label occurs in **27.5%** of all intervals (frequent operational regime shifts rather than rare ~2% tail faults). Unsupervised outlier detectors therefore score PR-AUC `0.271–0.287` (vs. `0.973` on rare 2% faults), confirming that high-prevalence labels require supervised classification in production while unsupervised models target rare tail faults.
+
+### Security Controls (`app/radio/security.py`)
+
+- **API Authentication**: Set `RADIO_API_KEY` to enforce constant-time `X-API-Key` verification (`401 Unauthorized` on missing/invalid keys); stays open for frictionless offline local demos when unset.
+- **SSRF Protection on Alert Webhooks**: `webhook_url` enforces `https://`, blocks `localhost`, RFC1918 private networks, and cloud metadata IPs (`169.254.169.254`), and supports an explicit `ALLOWED_WEBHOOK_HOSTS` allowlist.
+- **Injection & XSS Defense**: Strict `cell_id` regex validation (`^[A-Za-z0-9_.-]{1,64}$`), SQLAlchemy parameterized ORM queries (zero raw SQL), HTML escaping on all dynamic UI alert cards, batch/upload size limits (`5,000` rows / `25 MB`), and defensive HTTP headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
+
 ---
 *Transforming Data into Decision Intelligence.*
