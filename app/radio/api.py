@@ -19,6 +19,9 @@ import httpx
 import joblib
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func
@@ -207,7 +210,23 @@ app = FastAPI(
     version="1.0.0",
     lifespan=_lifespan,
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.middleware("http")(add_security_headers)
+
+from app.web_api import router as web_ui_router  # noqa: E402
+
+app.include_router(web_ui_router)
 
 
 @app.get("/health")
@@ -461,3 +480,30 @@ def get_cell_alerts(
         for r in rows
     ]
     return CellAlertsResponse(cell_id=clean_cell_id, count=len(alerts), alerts=alerts)
+
+
+# Serve built React production bundle (`frontend/dist`) when available
+_FRONTEND_DIST = Path("frontend/dist")
+if (_FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(_FRONTEND_DIST / "assets")), name="frontend-assets")
+
+
+@app.get("/", include_in_schema=False)
+def serve_frontend_root():
+    index_file = _FRONTEND_DIST / "index.html"
+    if index_file.exists():
+        return FileResponse(str(index_file))
+    return {"service": "Telecom RAN & Business AI API", "docs": "/docs", "health": "/health"}
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend_spa(full_path: str):
+    if full_path.startswith(("api/", "docs", "redoc", "openapi.json", "health", "score", "ingest/", "alerts/", "cells/")):
+        raise HTTPException(status_code=404, detail="Not found")
+    index_file = _FRONTEND_DIST / "index.html"
+    if index_file.exists():
+        candidate = _FRONTEND_DIST / full_path
+        if candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(index_file))
+    raise HTTPException(status_code=404, detail="Not found")
