@@ -1,154 +1,256 @@
-import streamlit as st
-import pandas as pd
+"""Workspace Hub Landing Page — Unified Launcher for Radio Intelligence & Enterprise Analytics."""
+
+import json
 from datetime import datetime
-from app.utils.styles import apply_custom_styles
+from pathlib import Path
+
+import streamlit as st
+from sqlalchemy import func
+
+from app.database.models import AnomalyLog, CellKPI, ForecastResult, KPIResult, OperationalData, RadioAlert
+from app.database.session import SessionLocal, init_db
+from app.radio.evaluate import DEFAULT_REPORT_JSON
+from app.radio.ui_theme import apply_ericsson_noc_theme
 from app.utils.navigation import render_top_nav
-from app.database.session import SessionLocal
-from app.database.models import KPIResult, AnomalyLog
 
 st.set_page_config(
-    page_title="Enterprise Intelligence Platform",
-    page_icon="💎",
+    page_title="Decision Intelligence Hub · Enterprise & RAN",
+    page_icon="📡",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-apply_custom_styles()
+apply_ericsson_noc_theme()
+
+st.markdown(
+    """
+    <style>
+    .hub-card {
+        background: linear-gradient(160deg, #0C1426 0%, #09101E 100%);
+        border: 1px solid #1C2B4B;
+        border-radius: 12px;
+        padding: 1.45rem 1.55rem 1.15rem 1.55rem;
+        margin-bottom: 0.75rem;
+        position: relative;
+        overflow: hidden;
+        min-height: 215px;
+    }
+    .hub-card-top {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 4px;
+    }
+    .hub-cat {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        margin-bottom: 0.35rem;
+    }
+    .hub-title {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.02em;
+        margin-bottom: 0.45rem;
+    }
+    .hub-desc {
+        font-size: 0.84rem;
+        color: #93A8C7;
+        line-height: 1.55;
+        margin-bottom: 1rem;
+    }
+    .hub-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+    }
+    .hub-stat-pill {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #DCE7F7;
+        background: #060B16;
+        border: 1px solid #1C2E4F;
+        border-radius: 5px;
+        padding: 0.25rem 0.6rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 render_top_nav()
 
-# ── Live Operational Feed ──────────────────────────────────────────────────────
-import random
-import time
-
-LIVE_EVENTS = [
-    ("🔴", "critical",  "Revenue anomaly detected in APAC Operations — confidence 91.3%"),
-    ("🟡", "warning",   "Forecast drift exceeded 95% confidence threshold — Revenue metric"),
-    ("🟡", "warning",   "Customer Support costs increased 12.4% QoQ in EMEA"),
-    ("🟢", "success",   "ETL pipeline completed — 26,280 records synced to data warehouse"),
-    ("🔵", "info",      "Prophet forecasting engine refit — 3 metrics updated"),
-    ("🟡", "warning",   "Inventory efficiency degraded in EMEA — Logistics delay +2.1d"),
-    ("🟢", "success",   "KPI engine recalculated — Gross Margin stable at 38.4%"),
-    ("🔴", "critical",  "LATAM Manufacturing cost spike — 18.7% above seasonal baseline"),
-    ("🟢", "success",   "Anomaly detection sweep complete — 247 incidents logged"),
-    ("🔵", "info",      "AI Co-Pilot session initialised — semantic context loaded"),
-]
-
+# ── Load Real Live Metrics from SQLite / Postgres ──────────────────────────────
+init_db()
 db = SessionLocal()
-kpis = db.query(KPIResult).all()
-latest_anomaly = db.query(AnomalyLog).order_by(AnomalyLog.detected_at.desc()).first()
+try:
+    radio_cells = int(db.query(func.count(func.distinct(CellKPI.cell_id))).scalar() or 0)
+    radio_alerts = int(db.query(func.count(RadioAlert.id)).scalar() or 0)
+    radio_critical = int(
+        db.query(func.count(RadioAlert.id)).filter(RadioAlert.severity == "Critical").scalar() or 0
+    )
 
-# ── Hero Banner ────────────────────────────────────────────────────────────────
-now = datetime.now().strftime("%d %b %Y • %H:%M")
-health_val = next((k.value for k in kpis if k.name == "Business Health"), 78.0)
-if health_val >= 75:
-    badge = '<span class="sys-badge sys-badge-healthy">● HEALTHY</span>'
-elif health_val >= 55:
-    badge = '<span class="sys-badge sys-badge-warning">● WARNING</span>'
-else:
-    badge = '<span class="sys-badge sys-badge-critical">● CRITICAL</span>'
+    kpis = {k.name: k for k in db.query(KPIResult).all()}
+    ops_rows = int(db.query(func.count(OperationalData.id)).scalar() or 0)
+    biz_anomalies = int(db.query(func.count(AnomalyLog.id)).scalar() or 0)
+    forecast_rows = int(db.query(func.count(ForecastResult.id)).scalar() or 0)
+finally:
+    db.close()
 
-st.markdown(f"""
-<div class="glass-panel" style="margin-bottom:1.5rem;">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
-    <div>
-      <div style="font-size:0.72rem;color:#64748B;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;">ENTERPRISE AI OPERATIONAL INTELLIGENCE</div>
-      <div style="font-size:1.6rem;font-weight:800;color:#F8FAFC;letter-spacing:-.03em;">Good {('Morning' if datetime.now().hour < 12 else 'Afternoon')}, Executive Admin</div>
-      <div style="font-size:.82rem;color:#64748B;margin-top:.3rem;">{now} &nbsp;|&nbsp; 4 Regions Active &nbsp;|&nbsp; 6 Departments Monitored</div>
-    </div>
-    <div style="display:flex;gap:.75rem;align-items:center;">
-      {badge}
-      <span style="font-size:.78rem;color:#64748B;">Business Health: <strong style="color:#F8FAFC;">{health_val:.1f}/95</strong></span>
-    </div>
-  </div>
-</div>
-""", unsafe_allow_html=True)
+best_f1_str = "N/A"
+best_model_str = "lof_novelty"
+if Path(DEFAULT_REPORT_JSON).exists():
+    rep = json.loads(Path(DEFAULT_REPORT_JSON).read_text(encoding="utf-8"))
+    if rep.get("results"):
+        best_model_str = rep["results"][0]["model"]
+        best_f1_str = f"F1 {rep['results'][0]['f1']:.3f}"
 
-# ── KPI Cards Row ─────────────────────────────────────────────────────────────
-if kpis:
-    cols = st.columns(len(kpis))
-    icon_map = {"Total Revenue": "💰", "Gross Margin": "📈", "Operating Margin": "📊",
-                "Business Health": "💚", "Ops Efficiency": "⚡"}
-    for i, kpi in enumerate(kpis):
-        with cols[i]:
-            if "Revenue" in kpi.name:
-                val = f"${kpi.value/1_000_000:.2f}M"
-            elif any(x in kpi.name for x in ["Margin", "Efficiency"]):
-                val = f"{kpi.value:.1f}%"
-            else:
-                val = f"{kpi.value:.1f}"
+rev_kpi = kpis.get("Total Revenue")
+gm_kpi = kpis.get("Gross Margin")
+health_kpi = kpis.get("Business Health")
+rev_str = f"${rev_kpi.value / 1_000_000:.2f}M" if rev_kpi else "N/A"
+gm_str = f"{gm_kpi.value:.1f}%" if gm_kpi else "N/A"
+health_str = f"{health_kpi.value:.1f}/95" if health_kpi else "N/A"
 
-            delta_html = ""
-            if kpi.mom_growth:
-                is_pos = kpi.mom_growth >= 0
-                color = "#10B981" if is_pos else "#EF4444"
-                arrow = "▲" if is_pos else "▼"
-                delta_html = f'<div style="font-size:.8rem;color:{color};font-weight:600;margin-top:.35rem;">{arrow} {kpi.mom_growth:+.1f}% MoM</div>'
-
-            st.markdown(f"""
-            <div class="kpi-card">
-              <div class="kpi-label">{icon_map.get(kpi.name,'📌')} {kpi.name}</div>
-              <div class="kpi-value">{val}</div>
-              {delta_html}
-            </div>
-            """, unsafe_allow_html=True)
-
-st.markdown("<br>", unsafe_allow_html=True)
-
-# ── Main 2-col Layout ─────────────────────────────────────────────────────────
-col_left, col_right = st.columns([2, 1])
-
-with col_left:
-    st.markdown('<div class="section-header">⚡ LIVE OPERATIONAL FEED</div>', unsafe_allow_html=True)
-
-    # Simulate real-time ticking by seeding randomness off minute
-    random.seed(int(time.time() // 60))
-    feed_items = random.sample(LIVE_EVENTS, k=7)
-
-    type_class = {"critical": "incident-critical", "warning": "incident-warning",
-                  "info": "incident-info", "success": "incident-success"}
-    minutes_ago = [1, 2, 4, 7, 11, 18, 26]
-    for idx, (icon, severity, msg) in enumerate(feed_items):
-        mins = minutes_ago[idx]
-        ago = f"{mins}m ago" if mins < 60 else f"{mins//60}h ago"
-        st.markdown(f"""
-        <div class="{type_class[severity]}">
-          <div class="incident-text">{icon} &nbsp;{msg}</div>
-          <div class="incident-time">🕐 {ago}</div>
+# ── Unified Platform Hub Header ────────────────────────────────────────────────
+now_str = datetime.now().strftime("%d %b %Y · %H:%M")
+st.markdown(
+    f"""
+    <div class="noc-banner">
+      <div style="display:flex;align-items:center;">
+        <div class="noc-signal-bars">
+          <div class="noc-bar"></div>
+          <div class="noc-bar"></div>
+          <div class="noc-bar"></div>
         </div>
-        """, unsafe_allow_html=True)
+        <div>
+          <div class="noc-kicker">UNIFIED DECISION INTELLIGENCE PLATFORM · {now_str}</div>
+          <div class="noc-title">Select a Workspace</div>
+          <div class="noc-subtitle">Choose a focused domain below — 4G/5G Radio Network Monitoring, Unified AI Co-Pilot, Executive Business Analytics, or Forecasting &amp; Control.</div>
+        </div>
+      </div>
+      <div class="noc-pills">
+        <span class="noc-pill noc-pill-live">● RAN: {radio_cells} Cells · {radio_alerts:,} Alerts</span>
+        <span class="noc-pill noc-pill-sec">💼 Enterprise: {rev_str} Rev · {gm_str} Margin</span>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-with col_right:
-    st.markdown('<div class="section-header">🖥 SYSTEM STATUS</div>', unsafe_allow_html=True)
+# ── Row 1: Radio Network Intelligence + Unified AI Co-Pilot ───────────────────
+r1_left, r1_right = st.columns(2, gap="large")
 
-    systems = [
-        ("ETL Pipeline",       "healthy", "Last run: 2m ago"),
-        ("KPI Engine",         "healthy", "5 metrics live"),
-        ("Prophet Forecaster", "healthy", "3 metrics tracked"),
-        ("Isolation Forest",   "warning", "Refit pending"),
-        ("AI Co-Pilot",        "healthy", "Context loaded"),
-        ("Data Warehouse",     "healthy", "26,280 records"),
-    ]
-    for sys_name, status, detail in systems:
-        badge_cls = f"sys-badge sys-badge-{status}"
-        dot = "●"
-        st.markdown(f"""
-        <div style="display:flex;align-items:center;justify-content:space-between;
-                    padding:.55rem 0;border-bottom:1px solid rgba(51,65,85,.3);">
-          <div>
-            <div style="font-size:.83rem;font-weight:600;color:#CBD5E1;">{sys_name}</div>
-            <div style="font-size:.7rem;color:#475569;">{detail}</div>
+with r1_left:
+    st.markdown(
+        f"""
+        <div class="hub-card">
+          <div class="hub-card-top" style="background:linear-gradient(90deg,#0066CC,#00C2FF);"></div>
+          <div class="hub-cat" style="color:#00A8FF;">WORKSPACE 01 · TELECOM RAN OPERATIONS</div>
+          <div class="hub-title">📡 Radio Network Intelligence (4G/5G)</div>
+          <div class="hub-desc">
+            Monitor 15-minute cell tower KPIs, diagnose outages, congestion, RF interference, and handover failures in plain English,
+            stream live ROP batches or public 4G LTE data, and inspect ML benchmarks &amp; security controls.
           </div>
-          <span class="{badge_cls}">{dot} {status.upper()}</span>
+          <div class="hub-stats">
+            <span class="hub-stat-pill">{radio_cells} Radio Cells</span>
+            <span class="hub-stat-pill" style="color:#FF6B81;">{radio_critical} Critical / {radio_alerts} Alerts</span>
+            <span class="hub-stat-pill" style="color:#00D084;">{best_model_str} · {best_f1_str}</span>
+          </div>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True,
+    )
+    rb1, rb2 = st.columns(2)
+    with rb1:
+        if st.button("📡 1. Cell Telemetry", type="primary", use_container_width=True, key="hub_r1"):
+            st.switch_page("pages/5_Radio_Network_Monitor.py")
+        if st.button("⚡ 3. Live ROP Stream", use_container_width=True, key="hub_r3"):
+            st.switch_page("pages/7_Radio_Live_Ingestion.py")
+    with rb2:
+        if st.button("🚨 2. Alert Triage", use_container_width=True, key="hub_r2"):
+            st.switch_page("pages/6_Radio_Alert_Triage.py")
+        if st.button("🏆 4. ML & Security", use_container_width=True, key="hub_r4"):
+            st.switch_page("pages/8_Radio_Model_Benchmark.py")
 
-    # Active anomaly count
-    if latest_anomaly:
-        st.markdown(f"""
-        <div class="incident-critical" style="margin-top:1rem;">
-          <div class="incident-text">🔴 Latest: {latest_anomaly.description[:60]}...</div>
-          <div class="incident-time">{latest_anomaly.date}</div>
+with r1_right:
+    st.markdown(
+        """
+        <div class="hub-card">
+          <div class="hub-card-top" style="background:linear-gradient(90deg,#00C2FF,#00D084);"></div>
+          <div class="hub-cat" style="color:#00C2FF;">WORKSPACE 02 · CONVERSATIONAL INTELLIGENCE</div>
+          <div class="hub-title">🤖 Unified AI Co-Pilot (Business + RAN)</div>
+          <div class="hub-desc">
+            Ask plain-English questions directly against the live SQL database — covers both <strong>4G/5G Radio Tower alerts</strong>
+            and <strong>Enterprise Financial &amp; Operational metrics</strong> with zero invented numbers.
+          </div>
+          <div class="hub-stats">
+            <span class="hub-stat-pill">"Tell me about CELL_027"</span>
+            <span class="hub-stat-pill">"Explain radio interference"</span>
+            <span class="hub-stat-pill">"Top cost drivers?"</span>
+          </div>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("🤖 Launch Unified AI Co-Pilot", type="primary", use_container_width=True, key="hub_copilot"):
+        st.switch_page("pages/4_AI_Co_Pilot.py")
 
-db.close()
+st.markdown("<div style='height:0.9rem;'></div>", unsafe_allow_html=True)
+
+# ── Row 2: Executive Business Analytics + Forecasting & Operations Control ────
+r2_left, r2_right = st.columns(2, gap="large")
+
+with r2_left:
+    st.markdown(
+        f"""
+        <div class="hub-card">
+          <div class="hub-card-top" style="background:linear-gradient(90deg,#00D084,#10B981);"></div>
+          <div class="hub-cat" style="color:#00D084;">WORKSPACE 03 · CORPORATE BI</div>
+          <div class="hub-title">📊 Executive Business Analytics</div>
+          <div class="hub-desc">
+            Track global revenue, gross &amp; operating margins, regional health across APAC, EMEA, LATAM, and North America,
+            and department cost-to-productivity efficiency.
+          </div>
+          <div class="hub-stats">
+            <span class="hub-stat-pill">Revenue {rev_str}</span>
+            <span class="hub-stat-pill">Gross Margin {gm_str}</span>
+            <span class="hub-stat-pill">Health {health_str}</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("📊 Open Executive Dashboard", use_container_width=True, key="hub_exec"):
+        st.switch_page("pages/1_Executive_Summary.py")
+
+with r2_right:
+    st.markdown(
+        f"""
+        <div class="hub-card">
+          <div class="hub-card-top" style="background:linear-gradient(90deg,#FFB020,#F59E0B);"></div>
+          <div class="hub-cat" style="color:#FFB020;">WORKSPACE 04 · FORECASTING &amp; ETL</div>
+          <div class="hub-title">🔮 Forecasting &amp; Operations Control</div>
+          <div class="hub-desc">
+            View 30-day Prophet revenue &amp; cost forecasts with 95% confidence bands, inspect business incident logs,
+            upload enterprise CSV extracts, run the ETL suite, and export executive Markdown reports.
+          </div>
+          <div class="hub-stats">
+            <span class="hub-stat-pill">{ops_rows:,} Warehouse Rows</span>
+            <span class="hub-stat-pill">{forecast_rows} Forecast Points</span>
+            <span class="hub-stat-pill">{biz_anomalies} Business Incidents</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    fb1, fb2 = st.columns(2)
+    with fb1:
+        if st.button("🔮 Open Forecast & ML", use_container_width=True, key="hub_fc"):
+            st.switch_page("pages/2_Forecasting_&_Anomalies.py")
+    with fb2:
+        if st.button("⚙️ Open Control Center", use_container_width=True, key="hub_ctrl"):
+            st.switch_page("pages/3_Data_Management.py")

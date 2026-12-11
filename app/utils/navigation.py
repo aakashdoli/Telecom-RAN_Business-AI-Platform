@@ -72,7 +72,10 @@ def render_top_nav():
     """, unsafe_allow_html=True)
     
     # Streamlit native horizontal routing buttons
-    col1, col2, col3, col4, col5, col6 = st.columns([1, 1, 1, 1, 1, 2])
+    col0, col1, col2, col3, col4, col5 = st.columns([0.85, 1.15, 1.15, 1.15, 1.05, 1.15])
+    with col0:
+        if st.button("🏠 Hub", use_container_width=True):
+            st.switch_page("main.py")
     with col1:
         if st.button("📊 Executive Dash", use_container_width=True):
             st.switch_page("pages/1_Executive_Summary.py")
